@@ -1,4 +1,5 @@
 'use client';
+import { RELEASE_DEFAULT } from '@/lib/release';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Download, Search, ShieldAlert, Trash2 } from 'lucide-react';
@@ -889,7 +890,7 @@ export function ReleaseDesk() {
         >
           <div className="field">
             <label htmlFor="rl-from">Kostenlos ab</label>
-            <input id="rl-from" name="free_from" type="date" required defaultValue={r.free_from || '2027-01-01'} />
+            <input id="rl-from" name="free_from" type="date" required defaultValue={r.free_from || RELEASE_DEFAULT.free_from} />
           </div>
           <div className="field">
             <label htmlFor="rl-until">Kostenlos bis</label>

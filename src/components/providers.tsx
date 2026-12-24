@@ -15,14 +15,16 @@ export function Providers({
   children,
   locale,
   messages,
+  nonce,
 }: {
   children: ReactNode;
   locale: 'de' | 'en';
   messages: Messages;
+  nonce?: string;
 }) {
   return (
     <LocaleContext.Provider value={{ locale, t: messages }}>
-      <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
+      <ThemeProvider nonce={nonce} attribute="class" defaultTheme="light" enableSystem>
         <>
           {children}
           <Toaster richColors position="bottom-right" />

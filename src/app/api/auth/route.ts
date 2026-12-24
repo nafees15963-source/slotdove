@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { supabaseServer } from '@/lib/supabase/server';
-import { body, failure, hashToken, HttpError, json, sameOrigin, softRateLimit } from '@/lib/http';
+import { accountRateLimit, body, failure, hashToken, HttpError, json, sameOrigin, softRateLimit } from '@/lib/http';
+import { passwordConfirmationNeeded, passwordMatches } from '@/lib/reauth';
+import { weakPassword } from '@/lib/password';
+import { line } from '@/lib/sanitize';
 import { logActivity } from '@/lib/activity';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { ipHash, isBlocked, LEGAL_VERSION, platformSetting } from '@/lib/trust';
@@ -9,7 +12,8 @@ const schema = z.object({
   action: z.enum(['login', 'signup', 'reset', 'update', 'logout']),
   email: z.email().optional(),
   password: z.string().min(12).max(128).optional(),
-  name: z.string().min(2).max(100).optional(),
+  current_password: z.string().min(1).max(128).optional(),
+  name: line(2, 100).optional(),
   legal: z.boolean().optional(),
   invite: z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional(),
   portal: z.enum(['business', 'admin']).default('business'),
@@ -18,11 +22,13 @@ export async function POST(request: Request) {
   try {
     sameOrigin(request);
     const input = schema.parse(await body(request));
-    // Brute-force and spam protection per IP (and a global ceiling inside rateLimit).
+    // Brute-force and spam protection: per address, and per account across all addresses.
     if (input.action === 'login') await softRateLimit(request, 'auth-login', 10);
     if (input.action === 'signup') await softRateLimit(request, 'auth-signup', 5);
     if (input.action === 'reset') await softRateLimit(request, 'auth-reset', 5);
     if (input.action === 'update') await softRateLimit(request, 'auth-update', 10);
+    if (input.email && (input.action === 'login' || input.action === 'reset'))
+      await accountRateLimit(`auth-${input.action}`, input.email, input.action === 'login' ? 30 : 5);
     const db = await supabaseServer();
     const site = new URL(request.url).origin;
     if (input.action === 'logout') {
@@ -57,6 +63,7 @@ export async function POST(request: Request) {
     if (input.action === 'signup') {
       if (!input.email || !input.password) throw new HttpError(400, 'INVALID_INPUT');
       if (input.legal !== true) throw new HttpError(400, 'LEGAL_REQUIRED');
+      if (weakPassword(input.password, [input.email, input.name])) throw new HttpError(400, 'WEAK_PASSWORD');
       if (!(await platformSetting('signups')).enabled) throw new HttpError(503, 'SIGNUPS_PAUSED');
       if (await isBlocked({ email: input.email, request })) throw new HttpError(403, 'BLOCKED');
       // Pre-registration phase: only people approved by the Slotdove team may create an account.
@@ -72,7 +79,9 @@ export async function POST(request: Request) {
           .gt('expires_at', new Date().toISOString())
           .limit(1)
           .maybeSingle();
-        if (!teamInvite && !input.invite) throw new HttpError(403, 'INVITE_REQUIRED');
+        // Leads who were given a test account register with the address they pre-registered.
+        const { data: trial } = await supabaseAdmin().from('waitlist').select('id').eq('email', input.email.toLowerCase()).eq('status', 'demo').maybeSingle();
+        if (!teamInvite && !trial && !input.invite) throw new HttpError(403, 'INVITE_REQUIRED');
       }
       if (input.invite && (await platformSetting('release')).invite_only) {
         const { data: lead } = await supabaseAdmin()
@@ -123,12 +132,21 @@ export async function POST(request: Request) {
       } = await db.auth.getUser();
       if (!user) throw new HttpError(401, 'SIGN_IN_REQUIRED');
       if (!input.password) throw new HttpError(400, 'INVALID_INPUT');
-      const { error } = await db.auth.updateUser({ password: input.password });
+      if (weakPassword(input.password, [user.email, user.user_metadata?.display_name as string])) throw new HttpError(400, 'WEAK_PASSWORD');
+      // A stolen or unlocked session alone must not be enough to take over the account.
+      if (await passwordConfirmationNeeded(db)) {
+        if (!input.current_password) throw new HttpError(403, 'CURRENT_PASSWORD_REQUIRED');
+        await accountRateLimit('auth-confirm', user.id, 10);
+        if (!user.email || !(await passwordMatches(user.email, input.current_password))) throw new HttpError(403, 'CURRENT_PASSWORD_WRONG');
+      }
+      const { error } = await db.auth.updateUser({ password: input.password, ...(input.current_password ? { current_password: input.current_password } : {}) });
       if (error) throw new HttpError(400, 'UPDATE_FAILED');
       if (user.app_metadata?.must_change_password) {
         // The temporary password set by the business owner is gone now.
         await supabaseAdmin().auth.admin.updateUserById(user.id, { app_metadata: { ...user.app_metadata, must_change_password: false } });
       }
+      // Every other signed-in device has to sign in again with the new password.
+      await db.auth.signOut({ scope: 'others' });
       await logActivity(request, { user_id: user.id, action: 'auth.password_changed' });
       return json({ ok: true });
     }

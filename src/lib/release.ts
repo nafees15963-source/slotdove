@@ -2,7 +2,7 @@
  * Read through the public REST API so static pages can cache them for 60 s. */
 export type Release = { free_from: string; free_until: string; invite_only: boolean };
 export type Support = { enabled: boolean; url: string; text: string };
-export const RELEASE_DEFAULT: Release = { free_from: '2027-01-01', free_until: '2027-12-31', invite_only: true };
+export const RELEASE_DEFAULT: Release = { free_from: '2027-01-14', free_until: '2027-12-31', invite_only: true };
 export const SUPPORT_DEFAULT: Support = { enabled: false, url: '', text: '' };
 /** Only well-known payment pages may be linked (prevents a hijacked setting from pointing to phishing). */
 export const SUPPORT_HOSTS = ['paypal.me', 'www.paypal.me', 'www.paypal.com', 'paypal.com', 'ko-fi.com', 'buymeacoffee.com', 'www.buymeacoffee.com', 'buy.stripe.com', 'donate.stripe.com'];

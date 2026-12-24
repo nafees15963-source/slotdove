@@ -4,6 +4,8 @@ import { businessSchema } from '@/lib/validation';
 import { body, failure, HttpError, json, requireUser, sameOrigin, softRateLimit } from '@/lib/http';
 import { hourPresets, industryById } from '@/lib/industries';
 import { logActivity } from '@/lib/activity';
+import { supabaseAdmin } from '@/lib/supabase/admin';
+import { mayCreateBusiness } from '@/lib/trust';
 const extra = z.object({
   use_template: z.boolean().default(true),
   hours: z.enum(['weekdays', 'saturday', 'late', 'none']).default('weekdays'),
@@ -24,13 +26,16 @@ export async function POST(request: Request) {
     await softRateLimit(request, 'business-create', 5);
     const { data: isPlatformAdmin } = await db.rpc('my_platform_role');
     if (isPlatformAdmin) throw new HttpError(403, 'ADMIN_MUST_BE_SEPARATE');
+    // The invitation gate also has to hold for accounts that were registered around the sign-up form.
+    if (!(await mayCreateBusiness(user))) throw new HttpError(403, 'INVITE_REQUIRED');
+    const writer = process.env.SUPABASE_SECRET_KEY ? supabaseAdmin() : db;
     const raw = await body(request);
     const options = extra.parse(raw);
     const input = businessSchema.parse({ ...raw, slug: raw.slug || slugify(String(raw.name || '')) });
     let data: { id: string } | null = null;
     for (let attempt = 0; attempt < 6 && !data; attempt++) {
       const slug = attempt ? `${input.slug.slice(0, 44)}-${Math.floor(100 + Math.random() * 900)}` : input.slug;
-      const result = await db.from('businesses').insert({ ...input, slug, owner_id: user.id }).select('id').single();
+      const result = await writer.from('businesses').insert({ ...input, slug, owner_id: user.id }).select('id').single();
       if (result.error?.code === '23505' && !raw.slug) continue;
       if (result.error) throw result.error;
       data = result.data;

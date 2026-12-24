@@ -79,3 +79,17 @@ export async function hasSignedTerms(userId: string) {
   if (error) return true; // never lock users out because of a read error
   return (count || 0) > 0;
 }
+
+/** During the invitation phase only approved people may open a business: pre-registrations
+ * the team released, accounts created by the team, and owners who already have one. */
+export async function mayCreateBusiness(user: { id: string; email?: string; app_metadata?: Record<string, unknown> }) {
+  if (!process.env.SUPABASE_SECRET_KEY) return true; // local development without server key
+  if (!(await platformSetting('release')).invite_only) return true;
+  if (user.app_metadata?.created_by_admin) return true;
+  const db = supabaseAdmin();
+  const [{ data: lead }, { data: owned }] = await Promise.all([
+    db.from('waitlist').select('id').eq('email', (user.email || '').toLowerCase()).in('status', ['approved', 'demo', 'customer']).limit(1).maybeSingle(),
+    db.from('businesses').select('id').eq('owner_id', user.id).limit(1).maybeSingle(),
+  ]);
+  return !!lead || !!owned;
+}

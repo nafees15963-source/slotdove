@@ -56,11 +56,27 @@ export function sameOrigin(request: Request) {
   const origin = request.headers.get('origin');
   if (!origin || origin !== new URL(request.url).origin) throw new HttpError(403, 'INVALID_ORIGIN');
 }
+/** Stops reading as soon as the limit is reached, also for chunked bodies without a length. */
+export async function readCapped(request: Request, max: number) {
+  if (Number(request.headers.get('content-length') ?? 0) > max) throw new HttpError(413, 'PAYLOAD_TOO_LARGE');
+  if (!request.body) return '';
+  const reader = request.body.getReader(),
+    chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) {
+      await reader.cancel();
+      throw new HttpError(413, 'PAYLOAD_TOO_LARGE');
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
 export async function body(request: Request) {
-  if (Number(request.headers.get('content-length') ?? 0) > 32768)
-    throw new HttpError(413, 'PAYLOAD_TOO_LARGE');
-  const text = await request.text();
-  if (text.length > 32768) throw new HttpError(413, 'PAYLOAD_TOO_LARGE');
+  const text = await readCapped(request, 32768);
   try {
     return JSON.parse(text);
   } catch {
@@ -109,17 +125,33 @@ export function newToken() {
 export function hashToken(token: string) {
   return createHash('sha256').update(token).digest('hex');
 }
-export async function rateLimit(request: Request, scope: string, limit = 20) {
+/** Limits one visitor to `limit` requests per 15 minutes and scope.
+ * The ceiling for all visitors together is far above normal use: it slows down
+ * distributed attacks without letting a single visitor lock everyone else out. */
+export async function rateLimit(request: Request, scope: string, limit = 20, ceiling = Math.max(3000, limit * 60)) {
   const secret = process.env.RATE_LIMIT_SECRET || process.env.SUPABASE_SECRET_KEY;
   if (!secret) throw new HttpError(503, 'BOOKING_NOT_CONFIGURED');
   // Deploy behind a proxy that replaces x-real-ip; never trust client forwarded lists.
   // A separate scope-wide ceiling still applies if an upstream IP header is unavailable.
   const ip = request.headers.get('x-real-ip') || 'unknown';
-  const db = supabaseAdmin();
-  for (const [key, max] of [
+  await consume(secret, [
     [`${scope}:${ip}`, limit],
-    [scope, 200],
-  ] as const) {
+    [scope, ceiling],
+  ]);
+}
+/** Counts attempts against one account, no matter from how many addresses they come. */
+export async function accountRateLimit(scope: string, account: string, limit: number) {
+  const secret = process.env.RATE_LIMIT_SECRET || process.env.SUPABASE_SECRET_KEY;
+  if (!secret) return; // local development without server key
+  try {
+    await consume(secret, [[`${scope}:account:${account.trim().toLowerCase()}`, limit]]);
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 429) throw e;
+  }
+}
+async function consume(secret: string, keys: [string, number][]) {
+  const db = supabaseAdmin();
+  for (const [key, max] of keys) {
     const { data, error } = await db.rpc('consume_rate_limit', {
       p_key: createHmac('sha256', secret).update(key).digest('hex'),
       p_limit: max,

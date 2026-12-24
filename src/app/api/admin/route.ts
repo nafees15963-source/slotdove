@@ -9,6 +9,7 @@ import {
   requireAdmin,
   sameOrigin,
   HttpError,
+  softRateLimit,
 } from '@/lib/http';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { scoreUsers } from '@/lib/ai/anomaly';
@@ -233,8 +234,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     sameOrigin(request);
-    const { user } = await requireAdmin(),
-      db = supabaseAdmin(),
+    const { user } = await requireAdmin();
+    await softRateLimit(request, `admin:${user.id}`, 300);
+    const db = supabaseAdmin(),
       input = await body(request);
     let result: unknown = { ok: true };
     const audit = (action: string, business_id: string | null, details: Record<string, unknown> = {}) =>

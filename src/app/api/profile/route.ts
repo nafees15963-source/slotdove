@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { line } from '@/lib/sanitize';
-import { body, failure, json, requireUser, sameOrigin } from '@/lib/http';
+import { body, failure, json, requireUser, sameOrigin, softRateLimit } from '@/lib/http';
 export async function GET() {
   try {
     const { db, user } = await requireUser();
@@ -19,6 +19,7 @@ export async function POST(request: Request) {
   try {
     sameOrigin(request);
     const { db, user } = await requireUser();
+    await softRateLimit(request, `profile:${user.id}`, 60);
     const fields = z
       .object({ name: line(2, 100), locale: z.enum(['en', 'de']) })
       .parse(await body(request));
@@ -35,6 +36,7 @@ export async function PATCH(request: Request) {
   try {
     sameOrigin(request);
     const { db, user } = await requireUser();
+    await softRateLimit(request, `profile:${user.id}`, 60);
     const fields = z.object({ tutorials_off: z.boolean() }).parse(await body(request));
     const { error } = await db.from('profiles').upsert({ id: user.id, ...fields });
     if (error) throw error;

@@ -1,6 +1,7 @@
 import { MaintenanceBanner } from '@/components/maintenance-banner';
 import '@fontsource-variable/inter';
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import './globals.css';
 import './redesign.css';
 import './v2.css';
@@ -22,7 +23,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale} suppressHydrationWarning>
       <body>
         <MaintenanceBanner />
-        <Providers locale={locale} messages={await getMessages()}>
+        <Providers nonce={(await headers()).get('x-nonce') || undefined} locale={locale} messages={await getMessages()}>
           {children}
         </Providers>
       </body>

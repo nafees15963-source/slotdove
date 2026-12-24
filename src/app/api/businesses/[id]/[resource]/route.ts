@@ -1,7 +1,7 @@
 import { exportRows } from '@/lib/export-data';
 import { sendEmail, invitationEmail } from '@/lib/email';
 import { z } from 'zod';
-import { line } from '@/lib/sanitize';
+import { email, line, phone, text } from '@/lib/sanitize';
 import {
   customerSchema,
   hoursSchema,
@@ -39,11 +39,14 @@ const internalBookingSchema = z.object({
     .union([z.email().max(254), z.literal('')])
     .optional()
     .transform((v) => (v ? v.toLowerCase() : null)),
-  phone: z.string().max(30).default(''),
-  notes: z.string().max(1000).default(''),
+  phone: phone().default(''),
+  notes: text(1000).default(''),
   idempotency_key: z.uuid(),
 });
 type Context = { params: Promise<{ id: string; resource: string }> };
+/** Everything else is refused before anything is read or logged. */
+const writable = ['week-plan-replace', 'holidays', 'blocks', 'anonymize-customer', 'members', 'settings', 'week-plan', 'services', 'customers', 'staff', 'availability', 'assignments', 'bookings', 'booking-status', 'staff-account', 'invitations'];
+const deletable = ['customers', 'availability', 'blocks', 'services', 'staff', 'invitations', 'bookings'];
 const tables: Record<string, string> = {
   services: 'services',
   customers: 'customers',
@@ -59,6 +62,7 @@ export async function POST(request: Request, context: Context) {
     sameOrigin(request);
     const { id, resource } = await context.params;
     z.uuid().parse(id);
+    if (!writable.includes(resource)) throw new HttpError(404, 'NOT_FOUND');
     const { db, user, role } = await requireBusiness(id, resource !== 'booking-status');
     const input = await body(request);
     void logActivity(request, {
@@ -86,7 +90,7 @@ export async function POST(request: Request, context: Context) {
       const v = z
         .object({
           staff_ids: z.array(z.uuid()).min(1).max(100),
-          days: z.array(z.object({ date: z.iso.date(), reason: z.string().max(200) })).min(1).max(60),
+          days: z.array(z.object({ date: z.iso.date(), reason: line(0, 200) })).min(1).max(60),
         })
         .parse(input);
       const { data: business, error: be } = await db.from('businesses').select('timezone').eq('id', id).single();
@@ -111,7 +115,7 @@ export async function POST(request: Request, context: Context) {
     }
     if (resource === 'blocks' && input.staff_id === 'all') {
       const v = z
-        .object({ starts_at: z.iso.datetime({ offset: true }), ends_at: z.iso.datetime({ offset: true }), reason: z.string().max(200).default('') })
+        .object({ starts_at: z.iso.datetime({ offset: true }), ends_at: z.iso.datetime({ offset: true }), reason: line(0, 200).default('') })
         .refine((x) => x.ends_at > x.starts_at)
         .parse(input);
       const { data: staff, error: se } = await db.from('staff_profiles').select('id').eq('business_id', id).eq('active', true);
@@ -180,7 +184,7 @@ export async function POST(request: Request, context: Context) {
             ? customerSchema.parse(input)
             : resource === 'staff'
               ? z
-                  .object({ name: z.string().min(2).max(100), active: z.boolean().default(true) })
+                  .object({ name: line(2, 100), active: z.boolean().default(true) })
                   .parse(input)
               : resource === 'availability'
                 ? hoursSchema.parse(input)
@@ -189,7 +193,7 @@ export async function POST(request: Request, context: Context) {
                       staff_id: z.uuid(),
                       starts_at: z.iso.datetime({ offset: true }),
                       ends_at: z.iso.datetime({ offset: true }),
-                      reason: z.string().max(200).default(''),
+                      reason: line(0, 200).default(''),
                     })
                     .refine((v) => v.ends_at > v.starts_at)
                     .parse(input);
@@ -273,7 +277,7 @@ export async function POST(request: Request, context: Context) {
           id: z.uuid(),
           status: statusSchema.optional(),
           starts_at: z.iso.datetime({ offset: true }).optional(),
-          internal_notes: z.string().max(2000).optional(),
+          internal_notes: text(2000).optional(),
           staff_id: z.uuid().nullable().optional(),
         })
         .parse(input);
@@ -350,12 +354,13 @@ export async function POST(request: Request, context: Context) {
     if (resource === 'invitations') {
       const fields = z
         .object({
-          email: z.email(),
+          email: email(),
           role: z.enum(['admin', 'staff']),
           staff_id: z.uuid().optional(),
         })
         .parse(input);
       if (role !== 'owner') throw new HttpError(403, 'FORBIDDEN');
+      await softRateLimit(request, `invite:${id}`, 30);
       const admin = supabaseAdmin(),
         token = newToken();
       const { data, error } = await admin.rpc('create_invitation_server', {
@@ -397,23 +402,12 @@ export async function DELETE(request: Request, context: Context) {
   try {
     sameOrigin(request);
     const { id, resource } = await context.params;
-    const { db, user } = await requireBusiness(id);
+    z.uuid().parse(id);
+    if (!deletable.includes(resource)) throw new HttpError(404, 'NOT_FOUND');
+    const { db, user, role } = await requireBusiness(id);
     const item = z.uuid().parse(new URL(request.url).searchParams.get('item'));
     void logActivity(request, { user_id: user.id, business_id: id, action: `${resource}.delete`, details: { item } });
-    if (
-      ![
-        'customers',
-        'availability',
-        'blocks',
-        'services',
-        'staff',
-        'invitations',
-        'bookings',
-      ].includes(resource)
-    )
-      throw new HttpError(400, 'INVALID_INPUT');
     if (resource === 'invitations') {
-      const { role } = await requireBusiness(id);
       if (role !== 'owner') throw new HttpError(403, 'FORBIDDEN');
       const { error } = await supabaseAdmin()
         .from('business_invitations')
@@ -436,7 +430,8 @@ export async function DELETE(request: Request, context: Context) {
 export async function GET(request: Request, context: Context) {
   try {
     const { id, resource } = await context.params;
-    const { db } = await requireBusiness(id, !['calendar-export', 'bookings'].includes(resource));
+    z.uuid().parse(id);
+    const { db, user } = await requireBusiness(id, !['calendar-export', 'bookings'].includes(resource));
     const url = new URL(request.url);
     if (resource === 'history') {
       // Change log for owners/admins: who changed what in this business (last 90 days).
@@ -498,6 +493,9 @@ export async function GET(request: Request, context: Context) {
       });
     }
     if (resource === 'export') {
+      await softRateLimit(request, `customer-export:${id}`, 20);
+      // Taking the whole customer list out of the system leaves a trace.
+      void logActivity(request, { user_id: user.id, business_id: id, action: 'customers.export' });
       const data = await exportRows(db, 'customers', 'id,name,email,phone,notes,created_at', id);
       return new Response(csv(data || []), {
         headers: {

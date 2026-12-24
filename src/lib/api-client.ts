@@ -53,6 +53,12 @@ export function friendlyError(error: unknown, locale: string) {
       'Please enter an https link from PayPal, Ko-fi, Buy Me a Coffee or Stripe.',
       'Bitte einen https-Link von PayPal (paypal.me), Ko-fi, Buy Me a Coffee oder Stripe eingeben.',
     ],
+    WEAK_PASSWORD: [
+      'This password is easy to guess. Avoid your name, your email address and simple sequences. Three or four random words work well.',
+      'Dieses Passwort ist leicht zu erraten. Nimm nicht deinen Namen, deine E-Mail-Adresse oder einfache Zahlenreihen. Gut sind drei oder vier zufällige Wörter.',
+    ],
+    CURRENT_PASSWORD_REQUIRED: ['Please enter your current password.', 'Bitte gib dein aktuelles Passwort ein.'],
+    CURRENT_PASSWORD_WRONG: ['The current password is incorrect.', 'Das aktuelle Passwort stimmt nicht.'],
     WRONG_PORTAL_ADMIN: [
       'This is an administrator account. Please sign in at /admin/login.',
       'Das ist ein Admin-Konto. Bitte melde dich über /admin/login an – das Geschäftskonto hat einen eigenen Login.',

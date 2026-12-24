@@ -474,8 +474,29 @@ try {
         "insert into businesses(owner_id,name,slug,email) values($1,'Unverified','unverified-studio','unverified@example.test')",
         [uid],
       ),
-      /row-level security/,
+      /row-level security|permission denied/,
     );
+  });
+  await test('a signed-in account cannot open a business around the server', async () => {
+    const visitor = randomUUID();
+    await db.query('insert into auth.users(id,email) values($1,$2)', [visitor, 'visitor@example.test']);
+    const direct = await connect();
+    await direct.query('set role authenticated');
+    await direct.query("select set_config('request.jwt.claim.sub',$1,false)", [visitor]);
+    await assert.rejects(
+      direct.query("insert into businesses(owner_id,name,slug,email) values($1,'Around','around-studio','visitor@example.test')", [visitor]),
+      /permission denied/,
+    );
+    const server = await connect();
+    await server.query('set role service_role');
+    assert.equal(
+      (await server.query("insert into businesses(owner_id,name,slug,email) values($1,'Via server','via-server','visitor@example.test') returning id", [visitor])).rowCount,
+      1,
+    );
+    await db.query("delete from businesses where slug='via-server'");
+  });
+  await test('the launch date moves to 14 January 2027', async () => {
+    assert.equal((await db.query("select value->>'free_from' as d from platform_settings where key='release'")).rows[0].d, '2027-01-14');
   });
   await test('invitation connects an existing staff schedule', async () => {
     const uid = randomUUID();
