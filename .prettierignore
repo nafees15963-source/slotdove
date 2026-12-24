@@ -3,3 +3,4 @@ node_modules
 .test-pg
 package-lock.json
 supabase/.temp
+.claude/skills
