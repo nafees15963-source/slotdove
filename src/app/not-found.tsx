@@ -5,12 +5,9 @@ export default async function NotFound() {
   const de = (await getLocale()) === 'de';
   return (
     <main className="error-page">
-      <div style={{ margin: 'auto' }}>
-        <Brand />
-      </div>
-      <div className="eyebrow">404</div>
-      <h1>{de ? 'Hier ist gerade Freiraum.' : 'A little unplanned space.'}</h1>
-      <p>{de ? 'Diese Seite wurde nicht gefunden.' : 'We couldn’t find that page.'}</p>
+      <Brand />
+      <h1>{de ? 'Diese Seite gibt es nicht' : 'This page does not exist'}</h1>
+      <p>{de ? 'Vielleicht ist der Link veraltet oder vertippt.' : 'The link may be outdated or mistyped.'}</p>
       <Link href="/" className="btn btn-primary">
         {de ? 'Zur Startseite' : 'Back home'}
       </Link>

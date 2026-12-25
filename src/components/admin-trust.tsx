@@ -143,7 +143,7 @@ function ReportDecision({ report: r, nameOf, onDone }: { report: Report; nameOf:
       className="stack"
     >
       <div className="notice">
-        <strong>{categoryDe[r.category]}</strong> · {r.kind} · eingegangen {fmt(r.created_at)}
+        <strong>{categoryDe[r.category]}</strong>, {r.kind}, eingegangen {fmt(r.created_at)}
         {r.business_id && <div>Betrieb: {nameOf.get(r.business_id) || r.business_id}</div>}
         {r.target_url && (
           <div>
@@ -302,8 +302,8 @@ export function DsrDesk() {
           {found && (
             <>
               <div className="notice">
-                Konto: {found.account ? 'ja' : 'nein'} · Kundeneinträge: {(found.customers as unknown[])?.length || 0} · Termine: {(found.bookings as unknown[])?.length || 0} · Warteliste:{' '}
-                {(found.waitlist as unknown[])?.length || 0} · Meldungen: {(found.reports_filed as unknown[])?.length || 0}
+                Konto: {found.account ? 'ja' : 'nein'}, Kundeneinträge: {(found.customers as unknown[])?.length || 0}, Termine: {(found.bookings as unknown[])?.length || 0}, Warteliste:{' '}
+                {(found.waitlist as unknown[])?.length || 0}, Meldungen: {(found.reports_filed as unknown[])?.length || 0}
               </div>
               <div className="row wrap">
                 <Button variant="outline" asChild>
@@ -373,7 +373,7 @@ export function DsrDesk() {
           <Button type="submit">Speichern</Button>
         </form>
       </Dialog>
-      <Dialog open={!!edit} onOpenChange={(v) => !v && setEdit(null)} title={`Anfrage ${edit?.case_number || ''}`} description={edit ? `${dsrTypeDe[edit.type]} · Frist ${fmt(edit.due_at)}` : undefined}>
+      <Dialog open={!!edit} onOpenChange={(v) => !v && setEdit(null)} title={`Anfrage ${edit?.case_number || ''}`} description={edit ? `${dsrTypeDe[edit.type]}, Frist ${fmt(edit.due_at)}` : undefined}>
         {edit && (
           <form
             className="form-grid"
@@ -678,13 +678,13 @@ export function GlobalSearch({ onBusiness, onUser }: { onBusiness: (id: string) 
   const [q, setQ] = useState('');
   const [r, setR] = useState<SearchResult | null>(null);
   const groups: [keyof SearchResult, string, (x: Record<string, string>) => string][] = [
-    ['businesses', 'Betriebe', (x) => `${x.name} · /${x.slug} · ${x.email}`],
+    ['businesses', 'Betriebe', (x) => `${x.name}, /${x.slug}, ${x.email}`],
     ['users', 'Benutzer', (x) => `${x.email}`],
-    ['customers', 'Kunden', (x) => `${x.name} · ${x.email || ''} ${x.phone || ''}`],
-    ['bookings', 'Termine', (x) => `${x.booking_number} · ${x.customer_name} · ${x.service_name} · ${fmt(x.starts_at)} · ${x.status}`],
-    ['tickets', 'Supportfälle', (x) => `${x.case_number} · ${x.subject} · ${x.status}`],
-    ['reports', 'Meldungen', (x) => `${x.case_number} · ${categoryDe[x.category] || x.category} · ${x.status}`],
-    ['waitlist', 'Warteliste', (x) => `${x.company} · ${x.contact_name} · ${x.email}`],
+    ['customers', 'Kunden', (x) => `${x.name}, ${x.email || ''} ${x.phone || ''}`],
+    ['bookings', 'Termine', (x) => `${x.booking_number}, ${x.customer_name}, ${x.service_name}, ${fmt(x.starts_at)}, ${x.status}`],
+    ['tickets', 'Supportfälle', (x) => `${x.case_number}, ${x.subject}, ${x.status}`],
+    ['reports', 'Meldungen', (x) => `${x.case_number}, ${categoryDe[x.category] || x.category}, ${x.status}`],
+    ['waitlist', 'Warteliste', (x) => `${x.company}, ${x.contact_name}, ${x.email}`],
   ];
   return (
     <section className="panel">
@@ -754,7 +754,7 @@ export function UserSecurity({ id, onChanged }: { id: string; onChanged: () => v
       <h3>Sicherheit & Konto</h3>
       {d && (
         <div className="notice">
-          E-Mail bestätigt: {d.email_confirmed_at ? fmt(d.email_confirmed_at) : 'nein'} · 2FA: {d.factors.filter((f) => f.status === 'verified').length ? 'aktiv' : 'aus'} · Startpasswort offen:{' '}
+          E-Mail bestätigt: {d.email_confirmed_at ? fmt(d.email_confirmed_at) : 'nein'}, 2FA: {d.factors.filter((f) => f.status === 'verified').length ? 'aktiv' : 'aus'}, Startpasswort offen:{' '}
           {d.must_change_password ? 'ja' : 'nein'}
           <br />
           Zustimmungen: {d.acceptances.length ? d.acceptances.map((a) => `${a.document} ${a.version} (${fmt(a.accepted_at)})`).join(', ') : 'keine erfasst'}
@@ -945,7 +945,7 @@ export function SignaturesDesk({ onUser }: { onUser: (id: string) => void }) {
       <section className="panel">
         <div className="panel-head spread">
           <h2 className="panel-title">
-            Unterschriften ({d.rows.length}) · aktuelle Version {d.version}
+            Unterschriften ({d.rows.length}), aktuelle Version {d.version}
           </h2>
           <a className="btn btn-outline btn-sm" href={`${T}?view=signatures&csv=1`}>
             <Download size={13} /> CSV
@@ -1062,11 +1062,11 @@ export function UsageCard() {
         ) : (
           <>
             <Meter label="Datenbank" value={u.db_bytes} max={500 * 1048576} text={`${mb(u.db_bytes)} von 500 MB`} />
-            <Meter label="Dateien (Logos, Bilder)" value={u.storage_bytes} max={1024 * 1048576} text={`${mb(u.storage_bytes)} von 1 GB · ${u.storage_files} Dateien`} />
+            <Meter label="Dateien (Logos, Bilder)" value={u.storage_bytes} max={1024 * 1048576} text={`${mb(u.storage_bytes)} von 1 GB, ${u.storage_files} Dateien`} />
             <Meter label="E-Mails heute" value={u.emails_today} max={100} text={`${u.emails_today} von 100`} />
             <Meter label="E-Mails diesen Monat" value={u.emails_month} max={3000} text={`${u.emails_month} von 3.000`} />
             <small className="muted">
-              Fehlgeschlagene E-Mails (7 Tage): {u.emails_failed_7d} · {u.users} Konten · {u.businesses} Betriebe · {u.bookings} Termine. Grenzen: Supabase Free und Resend Free.
+              Fehlgeschlagene E-Mails (7 Tage): {u.emails_failed_7d}, {u.users} Konten, {u.businesses} Betriebe, {u.bookings} Termine. Grenzen: Supabase Free und Resend Free.
             </small>
           </>
         )}
@@ -1234,7 +1234,7 @@ export function WishesDesk() {
               <strong>{w.title}</strong>
               {w.description && <small className="muted">{w.description}</small>}
               <small className="muted">
-                {w.businesses?.name || '—'} · {fmt(w.created_at)}
+                {w.businesses?.name || '—'}, {fmt(w.created_at)}
               </small>
               <div className="row wrap">
                 <select name="status" defaultValue={w.status} aria-label="Status">

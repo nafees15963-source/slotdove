@@ -249,7 +249,7 @@ function AdminConsole() {
         <header className="admin-top">
           <div>
             <h1>{nav.find((n) => n[0] === tab)?.[2]}</h1>
-            <p className="muted">{de ? 'Slotdove Control Center · getrennt von deinem Geschäftskonto' : 'Slotdove Control Center · separate from your business account'}</p>
+            <p className="muted">{de ? 'Verwaltung der Plattform, getrennt von deinem Betrieb' : 'Slotdove Control Center, separate from your business'}</p>
           </div>
           <div className="row">
             <Preferences />
@@ -301,7 +301,7 @@ function AdminConsole() {
                       <span className={`risk-score ${r.score >= 0.6 ? 'high' : r.score >= 0.3 ? 'mid' : 'low'}`}>{Math.round(r.score * 100)}</span>
                       <span className="grow">
                         <strong>{emailOf.get(r.user_id) || r.user_id}</strong>
-                        <small>{r.reasons.map((x) => riskLabels[x.split(':')[0]] + (x.includes(':') ? ` (${x.split(':')[1]})` : '')).join(' · ')}</small>
+                        <small>{r.reasons.map((x) => riskLabels[x.split(':')[0]] + (x.includes(':') ? ` (${x.split(':')[1]})` : '')).join(', ')}</small>
                       </span>
                     </button>
                   ))}
@@ -323,7 +323,7 @@ function AdminConsole() {
                           {a.user_id ? emailOf.get(a.user_id) : String(a.details?.email || '—')}
                         </button>{' '}
                         {actionLabel(a.action)}
-                        {a.business_id && <small> · {nameOf.get(a.business_id)}</small>}
+                        {a.business_id && <small>, {nameOf.get(a.business_id)}</small>}
                       </span>
                       <small>{fmt(a.created_at, locale)}</small>
                     </div>
@@ -420,7 +420,7 @@ function AdminConsole() {
                   <div className="feed-row" key={n.id}>
                     <span className="feed-dot red" />
                     <span className="grow">
-                      {n.kind} · {n.status} <small>{nameOf.get(n.business_id)}</small>
+                      {n.kind}, {n.status} <small>{nameOf.get(n.business_id)}</small>
                       {n.last_error && <small className="block">{n.last_error}</small>}
                     </span>
                     <small>{fmt(n.created_at, locale)}</small>
@@ -447,7 +447,7 @@ function BusinessTable({ data, emailOf, onOpen }: { data: AdminData; emailOf: Ma
   return (
     <section className="panel">
       <div className="panel-head">
-        <div className="search">
+        <div className="search-field">
           <Search size={15} />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={de ? 'Suchen nach Name, Link, E-Mail …' : 'Search name, link, email …'} />
         </div>
@@ -502,7 +502,7 @@ function UserTable({ data, onOpen }: { data: AdminData; onOpen: (id: string) => 
   return (
     <section className="panel">
       <div className="panel-head">
-        <div className="search">
+        <div className="search-field">
           <Search size={15} />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={de ? 'E-Mail suchen …' : 'Search email …'} />
         </div>
@@ -555,7 +555,7 @@ function ReportList({ reports, action, nameOf }: { reports: Report[]; action: Ac
             <div className="row wrap">
               <span className={`badge ${r.reporter_kind === 'system' ? 'badge-purple' : 'badge-amber'}`}>{r.reporter_kind === 'system' ? 'KI' : r.reporter_kind === 'customer' ? (de ? 'Kunde' : 'Customer') : de ? 'Mitglied' : 'Member'}</span>
               <small>
-                {nameOf.get(r.business_id)} · {fmt(r.created_at, locale)}
+                {nameOf.get(r.business_id)}, {fmt(r.created_at, locale)}
               </small>
             </div>
             <span className="badge">{r.status}</span>
@@ -729,7 +729,7 @@ function Announcements({ data, action, nameOf }: { data: AdminData; action: Acti
           </div>
           <div className="field full">
             <label htmlFor="an-t">{de ? 'Titel' : 'Title'}</label>
-            <input id="an-t" value={form.title} maxLength={120} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder={de ? 'Neu: Wochenplan-Editor 🎉' : 'New: week plan editor 🎉'} />
+            <input id="an-t" value={form.title} maxLength={120} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder={de ? 'Neu: Wochenplan-Editor' : 'New: week plan editor'} />
           </div>
           <div className="field full">
             <label htmlFor="an-x">Text</label>
@@ -828,7 +828,7 @@ function BusinessDrawer({ id, data, onClose, action, emailOf, onUser }: { id: st
             <h2>{b?.name || '…'}</h2>
             {b && (
               <small className="muted">
-                /b/{b.slug} · {emailOf.get(b.owner_id)} · {detail?.bookingCount} {de ? 'Termine' : 'appointments'}
+                /b/{b.slug}, {emailOf.get(b.owner_id)}, {detail?.bookingCount} {de ? 'Termine' : 'appointments'}
               </small>
             )}
           </div>
@@ -954,7 +954,7 @@ function BusinessDrawer({ id, data, onClose, action, emailOf, onUser }: { id: st
                     <select id="ab-ind" name="industry" defaultValue={industryById(b.industry).id}>
                       {industries.map((i) => (
                         <option key={i.id} value={i.id}>
-                          {i.emoji} {i.de}
+                          {i.de}
                         </option>
                       ))}
                     </select>
@@ -980,7 +980,7 @@ function BusinessDrawer({ id, data, onClose, action, emailOf, onUser }: { id: st
                   </div>
                   <div className="field">
                     <label htmlFor="ab-col">{de ? 'Markenfarbe' : 'Brand colour'}</label>
-                    <input id="ab-col" name="brand_color" type="color" defaultValue={String((b as Record<string, unknown>).brand_color ?? '#0d7f79')} />
+                    <input id="ab-col" name="brand_color" type="color" defaultValue={String((b as Record<string, unknown>).brand_color ?? '#b4472f')} />
                   </div>
                   {(
                     [
@@ -1018,7 +1018,7 @@ function BusinessDrawer({ id, data, onClose, action, emailOf, onUser }: { id: st
                 <div className="stack">
                   <strong>{de ? 'Mitglieder' : 'Members'}</strong>
                   <button className="link" onClick={() => onUser(b.owner_id)}>
-                    👑 {emailOf.get(b.owner_id)} ({de ? 'Inhaber' : 'owner'})
+                    {emailOf.get(b.owner_id)} ({de ? 'Inhaber' : 'owner'})
                   </button>
                   {detail.members.map((m) => (
                     <button className="link" key={m.user_id} onClick={() => onUser(m.user_id)}>
@@ -1026,7 +1026,7 @@ function BusinessDrawer({ id, data, onClose, action, emailOf, onUser }: { id: st
                     </button>
                   ))}
                   <small className="muted">
-                    {de ? 'Team' : 'Staff'}: {detail.staff.map((s) => s.name).join(', ') || '—'} · {de ? 'Leistungen' : 'Services'}: {detail.services.map((s) => s.name).join(', ') || '—'}
+                    {de ? 'Team' : 'Staff'}: {detail.staff.map((s) => s.name).join(', ') || '—'}, {de ? 'Leistungen' : 'Services'}: {detail.services.map((s) => s.name).join(', ') || '—'}
                   </small>
                 </div>
                 <div className="row wrap">
@@ -1060,7 +1060,7 @@ function BusinessDrawer({ id, data, onClose, action, emailOf, onUser }: { id: st
             )}
             {tab === 'bookings' && (
               <div className="stack">
-                <div className="search">
+                <div className="search-field">
                   <Search size={15} />
                   <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={de ? 'Buchungsnummer oder Name …' : 'Booking number or name …'} />
                 </div>
@@ -1088,8 +1088,8 @@ function BusinessDrawer({ id, data, onClose, action, emailOf, onUser }: { id: st
                               <strong>{x.customer_name}</strong>
                               <small className="block muted">
                                 {x.service_name}
-                                {x.staff_id ? ` · ${detail.staff.find((st) => st.id === x.staff_id)?.name || ''}` : ''}
-                                {x.notes ? ` · „${x.notes}“` : ''}
+                                {x.staff_id ? `, ${detail.staff.find((st) => st.id === x.staff_id)?.name || ''}` : ''}
+                                {x.notes ? `, „${x.notes}“` : ''}
                               </small>
                             </td>
                             <td>
@@ -1112,7 +1112,7 @@ function BusinessDrawer({ id, data, onClose, action, emailOf, onUser }: { id: st
             )}
             {tab === 'customers' && (
               <div className="stack">
-                <div className="search">
+                <div className="search-field">
                   <Search size={15} />
                   <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={de ? 'Name, E-Mail, Telefon …' : 'Name, email, phone …'} />
                 </div>
@@ -1120,10 +1120,10 @@ function BusinessDrawer({ id, data, onClose, action, emailOf, onUser }: { id: st
                   .filter((c) => `${c.name} ${c.email || ''} ${c.phone}`.toLowerCase().includes(q.toLowerCase()))
                   .map((c) => (
                     <div key={c.id} className="mini-msg">
-                      <strong>{c.name}</strong> <small className="muted">{[c.email, c.phone].filter(Boolean).join(' · ')}</small>
+                      <strong>{c.name}</strong> <small className="muted">{[c.email, c.phone].filter(Boolean).join(', ')}</small>
                       <small className="block muted">
-                        {detail.bookings.filter((x) => x.customer_name === c.name).length} {de ? 'Termine' : 'appointments'} · {de ? 'seit' : 'since'} {fmt(c.created_at, locale)}
-                        {c.notes ? ` · ${c.notes}` : ''}
+                        {detail.bookings.filter((x) => x.customer_name === c.name).length} {de ? 'Termine' : 'appointments'}, {de ? 'seit' : 'since'} {fmt(c.created_at, locale)}
+                        {c.notes ? `, ${c.notes}` : ''}
                       </small>
                     </div>
                   ))}
@@ -1185,11 +1185,11 @@ function ActivityFeed({ rows, emailOf, nameOf }: { rows: ActivityRow[]; emailOf?
           <span className="grow">
             {emailOf && a.user_id && <strong>{emailOf.get(a.user_id)} </strong>}
             {actionLabel(a.action)}
-            {typeof a.details?.customer === 'string' && <strong> · {a.details.customer}</strong>}
+            {typeof a.details?.customer === 'string' && <strong>, {a.details.customer}</strong>}
             {typeof a.details?.booking_number === 'string' && <code> {a.details.booking_number}</code>}
             {typeof a.details?.question === 'string' && <small className="block muted">„{a.details.question}“</small>}
             {typeof a.details?.error === 'string' && <small className="block danger-text">{a.details.error}</small>}
-            {nameOf && a.business_id && <small> · {nameOf.get(a.business_id)}</small>}
+            {nameOf && a.business_id && <small>, {nameOf.get(a.business_id)}</small>}
             {a.user_agent && <small className="block muted">{a.user_agent.slice(0, 80)}</small>}
           </span>
           <small>{fmt(a.created_at, locale)}</small>
@@ -1226,8 +1226,8 @@ function UserDrawer({ id, data, onClose, action, nameOf, onBusiness }: { id: str
             <h2>{d?.user.email || '…'}</h2>
             {d && (
               <small className="muted">
-                {d.user.name && `${d.user.name} · `}
-                {de ? 'seit' : 'since'} {fmt(d.user.created_at, locale)} · {de ? 'letzte Anmeldung' : 'last sign in'} {fmt(d.user.last_sign_in_at, locale)}
+                {d.user.name && `${d.user.name}, `}
+                {de ? 'seit' : 'since'} {fmt(d.user.created_at, locale)}, {de ? 'letzte Anmeldung' : 'last sign in'} {fmt(d.user.last_sign_in_at, locale)}
               </small>
             )}
           </div>
@@ -1251,7 +1251,7 @@ function UserDrawer({ id, data, onClose, action, nameOf, onBusiness }: { id: str
                 <strong>{ips.size}</strong>
               </div>
             </div>
-            {risk && <div className="notice notice-warn">{risk.reasons.map((x) => riskLabels[x.split(':')[0]]).join(' · ')}</div>}
+            {risk && <div className="notice notice-warn">{risk.reasons.map((x) => riskLabels[x.split(':')[0]]).join(', ')}</div>}
             <UserSecurity id={id} onChanged={() => void load()} />
             <div className="row wrap">
               {banned ? (
@@ -1273,7 +1273,7 @@ function UserDrawer({ id, data, onClose, action, nameOf, onBusiness }: { id: str
               <strong>{de ? 'Unternehmen' : 'Businesses'}</strong>
               {d.owned.map((b) => (
                 <button key={b.id} className="link" onClick={() => onBusiness(b.id)}>
-                  👑 {b.name} ({b.status})
+                  {b.name} ({b.status})
                 </button>
               ))}
               {d.memberships.map((m) =>
@@ -1333,7 +1333,7 @@ function CreateBusiness({ open, onClose, action }: { open: boolean; onClose: () 
             <select id="cb-ind" name="industry">
               {industries.map((i) => (
                 <option key={i.id} value={i.id}>
-                  {i.emoji} {i.de}
+                  {i.de}
                 </option>
               ))}
             </select>
@@ -1355,7 +1355,7 @@ function CreateBusiness({ open, onClose, action }: { open: boolean; onClose: () 
             </select>
           </div>
           <label className="check-label full">
-            <input type="checkbox" name="is_demo" /> Demo · 14 {de ? 'Tage' : 'days'}
+            <input type="checkbox" name="is_demo" /> Demo, 14 {de ? 'Tage' : 'days'}
           </label>
         </div>
         <div className="form-actions">
@@ -1426,7 +1426,7 @@ function SupportPanel({ data, action, nameOf, emailOf, onBusiness }: { data: Adm
           </Button>
         </div>
         <div className="panel-body" style={{ paddingBottom: 8 }}>
-          <div className="search">
+          <div className="search-field">
             <Search size={15} />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={de ? 'Fallnummer, Betreff, Firma, E-Mail …' : 'Case no., subject, business, email …'} />
           </div>
@@ -1439,15 +1439,15 @@ function SupportPanel({ data, action, nameOf, emailOf, onBusiness }: { data: Adm
                 <span className={`badge ${statusLabel[t.status][2]}`}>{statusLabel[t.status][de ? 0 : 1]}</span>
               </div>
               <strong>
-                {categories[t.category]?.[2]} {t.subject}
+                {t.subject}
               </strong>
               <small className="muted">
-                {t.business_id ? nameOf.get(t.business_id) : t.contact_email} · {priorities[t.priority][de ? 0 : 1]} · {fmt(t.updated_at, locale)}
+                {t.business_id ? nameOf.get(t.business_id) : t.contact_email}, {priorities[t.priority][de ? 0 : 1]}, {fmt(t.updated_at, locale)}
                 {t.last_reply_by === 'user' && !['resolved', 'closed'].includes(t.status) && <b className="new-dot"> ● {de ? 'neu' : 'new'}</b>}
               </small>
             </button>
           ))}
-          {!list.length && <p className="panel-body muted">{de ? 'Keine Fälle. 🎉' : 'No cases. 🎉'}</p>}
+          {!list.length && <p className="panel-body muted">{de ? 'Keine Fälle.' : 'No cases.'}</p>}
         </div>
       </section>
       <section className="panel support-case">
@@ -1553,7 +1553,7 @@ function AdminTicketView({ id, action, emailOf, onBusiness }: { id: string; acti
                 {t.businesses.name}
               </button>
             ) : null}{' '}
-            · {t.user_id ? emailOf.get(t.user_id) : t.contact_email} · {de ? 'seit' : 'since'} {fmt(t.created_at, locale)}
+           , {t.user_id ? emailOf.get(t.user_id) : t.contact_email}, {de ? 'seit' : 'since'} {fmt(t.created_at, locale)}
           </small>
         </div>
       </header>
@@ -1583,7 +1583,7 @@ function AdminTicketView({ id, action, emailOf, onBusiness }: { id: string; acti
           <select value={t.category} onChange={(e) => run({ action: 'ticket-update', id, category: e.target.value })}>
             {Object.entries(categories).map(([k, v]) => (
               <option key={k} value={k}>
-                {v[2]} {v[de ? 0 : 1]}
+                {v[de ? 0 : 1]}
               </option>
             ))}
           </select>
@@ -1607,14 +1607,14 @@ function AdminTicketView({ id, action, emailOf, onBusiness }: { id: string; acti
         {d.messages.map((m) =>
           m.author_kind === 'system' && !m.body.startsWith('Automatischer') ? (
             <div key={m.id} className="system-line">
-              {m.body} · {fmt(m.created_at, locale)}
+              {m.body}, {fmt(m.created_at, locale)}
             </div>
           ) : (
             <div key={m.id} className={`bubble-row ${m.author_kind === 'admin' ? 'own' : ''} ${m.internal ? 'internal' : ''}`}>
               <div className="bubble">
                 <div className="bubble-meta">
                   <strong>
-                    {m.internal ? '🔒 ' : ''}
+                    
                     {m.author_name}
                   </strong>
                   <time>{fmt(m.created_at, locale)}</time>
@@ -1735,7 +1735,7 @@ function EmailStatus({ action }: { action: ActionFn }) {
             disabled={!s.configured}
             onClick={async () => {
               const r = await action({ action: 'email-test', to: to || undefined }, de ? 'Test ausgeführt' : 'Test done');
-              setTest(r ? (r.ok ? (de ? '✅ Von Resend angenommen. Schau in dein Postfach (auch Spam).' : '✅ Accepted by Resend. Check your inbox (and spam).') : `❌ ${String(r.error)}`) : '');
+              setTest(r ? (r.ok ? (de ? 'Von Resend angenommen. Schau in dein Postfach (auch Spam).' : 'Accepted by Resend. Check your inbox (and spam).') : `${String(r.error)}`) : '');
             }}
           >
             <Mail size={14} /> {de ? 'Senden' : 'Send'}
@@ -1758,7 +1758,7 @@ function EmailStatus({ action }: { action: ActionFn }) {
           </div>
         )}
         <small className="muted">
-          {de ? 'Letzter Zeitplan-Lauf' : 'Last scheduler run'}: {fmt(s.stats?.last_cron_run, locale)} · {de ? 'Letzte Zustellung' : 'Last delivery'}: {fmt(s.stats?.last_accepted, locale)}
+          {de ? 'Letzter Zeitplan-Lauf' : 'Last scheduler run'}: {fmt(s.stats?.last_cron_run, locale)}, {de ? 'Letzte Zustellung' : 'Last delivery'}: {fmt(s.stats?.last_accepted, locale)}
         </small>
       </section>
     </div>
@@ -1788,13 +1788,13 @@ type Lead = {
 const leadStatus: Record<Lead['status'], [string, string, string]> = {
   new: ['Neu', 'New', 'badge-purple'],
   contacted: ['Kontaktiert', 'Contacted', 'badge-amber'],
-  approved: ['Bestätigt – Link verschickt', 'Approved – link sent', 'badge-green'],
+  approved: ['Freigegeben, Link verschickt', 'Approved, link sent', 'badge-green'],
   demo: ['Demo läuft', 'Trial running', 'badge-green'],
   customer: ['Kunde', 'Customer', 'badge-green'],
   declined: ['Abgesagt', 'Declined', 'badge-red'],
 };
-const planLabel: Record<Lead['plan_interest'], string> = { free: 'Starter 5 €', pro: 'Pro 15 €', business: 'Business 25 €', unsure: 'unsicher' };
-const interestLabel: Record<Lead['interest'], [string, string]> = { demo: ['14-Tage-Demo', '14-day trial'], subscription: ['Abo nach Start', 'Subscription'], info: ['Nur Infos', 'Info only'] };
+const planLabel: Record<Lead['plan_interest'], string> = { free: 'Starter', pro: 'Pro', business: 'Business', unsure: 'unsicher' };
+const interestLabel: Record<Lead['interest'], [string, string]> = { demo: ['Kostenlos nutzen', 'Use for free'], subscription: ['Abo nach Start', 'Subscription'], info: ['Nur Infos', 'Info only'] };
 function Waitlist({ action }: { action: ActionFn }) {
   const { locale } = useI18n();
   const de = locale === 'de';
@@ -1838,12 +1838,12 @@ function Waitlist({ action }: { action: ActionFn }) {
       <section className="panel">
         <div className="panel-head wrap">
           <div className="row wrap">
-            <div className="search">
+            <div className="search-field">
               <Search size={15} />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={de ? 'Firma, Name, E-Mail, Ort …' : 'Company, name, email, city …'} />
             </div>
             <div className="tabs">
-              {(['all', 'new', 'contacted', 'demo', 'customer', 'declined'] as const).map((f) => (
+              {(['all', 'new', 'contacted', 'approved', 'demo', 'customer', 'declined'] as const).map((f) => (
                 <button key={f} className={`tab ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
                   {f === 'all' ? (de ? 'Alle' : 'All') : leadStatus[f][de ? 0 : 1]}
                 </button>
@@ -1874,7 +1874,7 @@ function Waitlist({ action }: { action: ActionFn }) {
                       <span className="avatar">{l.company.slice(0, 2).toUpperCase()}</span>
                       <span>
                         <strong>{l.company}</strong>
-                        <small className="block">{[industryById(l.industry)[de ? 'de' : 'en'], l.city].filter(Boolean).join(' · ')}</small>
+                        <small className="block">{[industryById(l.industry)[de ? 'de' : 'en'], l.city].filter(Boolean).join(', ')}</small>
                       </span>
                     </div>
                   </td>
@@ -1897,7 +1897,7 @@ function Waitlist({ action }: { action: ActionFn }) {
           </table>
           {!rows.length && (
             <p className="panel-body muted">
-              {leads.length ? (de ? 'Keine Treffer.' : 'No matches.') : de ? 'Noch keine Einträge. Die Warteliste steht auf der Startseite unter „Frühzugang“.' : 'No entries yet. The waitlist form is on the landing page.'}
+              {leads.length ? (de ? 'Keine Treffer.' : 'No matches.') : de ? 'Noch keine Einträge. Die Warteliste steht auf der Startseite unter „Kostenlos voranmelden“.' : 'No entries yet. The waitlist form is on the landing page.'}
             </p>
           )}
         </div>
@@ -1933,8 +1933,8 @@ function LeadDrawer({ lead, onClose, action, reload }: { lead: Lead; onClose: ()
             <h2>{lead.company}</h2>
             <small className="muted">
               {industryById(lead.industry)[de ? 'de' : 'en']}
-              {lead.city && ` · ${lead.city}`}
-              {lead.team_size && ` · ${lead.team_size} ${de ? 'Personen' : 'people'}`} · {fmt(lead.created_at, locale)}
+              {lead.city && `, ${lead.city}`}
+              {lead.team_size && `, ${lead.team_size} ${de ? 'Personen' : 'people'}`}, {fmt(lead.created_at, locale)}
             </small>
           </div>
           <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label={de ? 'Schließen' : 'Close'}>

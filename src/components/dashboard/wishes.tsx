@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { ChevronUp, Lightbulb } from 'lucide-react';
+import { ChevronUp } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Heading } from './common';
 import { useI18n } from '../providers';
@@ -43,7 +43,7 @@ export function Wishes() {
             try {
               await api('/api/wishes', 'POST', { title: f.title, description: f.description, business_id: w.business.id });
               form.reset();
-              toast.success(de ? 'Danke! Dein Wunsch ist eingetragen.' : 'Thanks! Your wish was added.');
+              toast.success(de ? 'Dein Wunsch ist eingetragen.' : 'Your wish was added.');
               await load();
             } catch (err) {
               toast.error(friendlyError(err, locale));
@@ -55,7 +55,7 @@ export function Wishes() {
           <input name="title" required minLength={3} maxLength={120} placeholder={de ? 'z. B. Termine per SMS bestätigen' : 'e.g. SMS confirmations'} aria-label={de ? 'Wunsch' : 'Wish'} />
           <textarea name="description" maxLength={2000} rows={2} placeholder={de ? 'Optional: Warum wäre das hilfreich?' : 'Optional: why would it help?'} aria-label={de ? 'Beschreibung' : 'Description'} />
           <Button type="submit" disabled={busy}>
-            <Lightbulb size={15} /> {de ? 'Wunsch eintragen' : 'Add wish'}
+            {de ? 'Wunsch eintragen' : 'Add wish'}
           </Button>
         </form>
       </div>
@@ -89,7 +89,7 @@ export function Wishes() {
             </div>
           </div>
         ))}
-        {list && !list.length && <p className="muted">{de ? 'Noch keine Wünsche – sei die erste Person!' : 'No wishes yet.'}</p>}
+        {list && !list.length && <p className="muted">{de ? 'Noch keine Wünsche. Deiner wäre der erste.' : 'No wishes yet.'}</p>}
       </div>
     </>
   );

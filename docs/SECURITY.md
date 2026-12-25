@@ -16,6 +16,10 @@
 - Demo email jobs are suppressed. Booking receipts distinguish queued, unavailable and provider acceptance. No test sent a live email.
 - Customer anonymization requires tenant-management permission and explicit confirmation. It removes personal fields, revokes private management tokens and suppresses queued notification jobs. It preserves service/timing history and logs the action.
 - Secrets are excluded by `.gitignore`; the delivered archive excludes `.env.local`, builds and installed dependencies.
+- Every page carries a Content Security Policy with a fresh nonce and `strict-dynamic`; inline scripts without the nonce do not run. Framing is refused.
+- Request bodies are capped while they are read, and sign-in, password, waitlist, AI and write routes have durable rate limits.
+- Changing a password in an older session requires the current password.
+- During the launch phase an account can only be opened with a personal link or a team invitation. The server enforces this, and migration `20261225090000_security_hardening.sql` removes the direct database path around it.
 
 ## Necessary operational work
 

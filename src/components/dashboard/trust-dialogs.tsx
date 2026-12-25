@@ -391,8 +391,8 @@ export function HistoryPanel() {
             <div key={i} className="history-row">
               <time>{new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(r.at))}</time>
               <span>
-                <strong>{r.who}</strong> · {historyLabels[r.action] || r.action}
-                {r.detail ? ` · ${r.detail}` : ''}
+                <strong>{r.who}</strong>, {historyLabels[r.action] || r.action}
+                {r.detail ? `, ${r.detail}` : ''}
               </span>
             </div>
           ))}

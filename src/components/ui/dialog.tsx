@@ -21,7 +21,16 @@ export function Dialog({
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay className="dialog-overlay" />
-        <D.Content className="dialog-content">
+        <D.Content
+          className="dialog-content"
+          onOpenAutoFocus={(e) => {
+            // Start in the first text field. On touch screens that would open the keyboard, so focus the dialog itself.
+            e.preventDefault();
+            const box = e.currentTarget as HTMLElement;
+            const first = matchMedia('(pointer: fine)').matches ? box.querySelector<HTMLElement>('input[type="text"], input:not([type])') : null;
+            (first || box).focus();
+          }}
+        >
           <div className="dialog-heading">
             <div>
               <D.Title>{title}</D.Title>

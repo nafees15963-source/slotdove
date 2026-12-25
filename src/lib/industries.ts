@@ -1,7 +1,6 @@
 /** Business categories with ready-made service templates. Prices in cents. */
 export type IndustryTemplate = {
   id: string;
-  emoji: string;
   de: string;
   en: string;
   group: 'beauty' | 'health' | 'sport' | 'service' | 'education' | 'other';
@@ -11,7 +10,6 @@ export type IndustryTemplate = {
 export const industries: IndustryTemplate[] = [
   {
     id: 'hair',
-    emoji: '💇',
     de: 'Friseur',
     en: 'Hair salon',
     group: 'beauty',
@@ -25,7 +23,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'barber',
-    emoji: '💈',
     de: 'Barbershop',
     en: 'Barbershop',
     group: 'beauty',
@@ -38,7 +35,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'beauty',
-    emoji: '💄',
     de: 'Kosmetik & Beauty',
     en: 'Beauty & cosmetics',
     group: 'beauty',
@@ -51,7 +47,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'nails',
-    emoji: '💅',
     de: 'Nagelstudio',
     en: 'Nail studio',
     group: 'beauty',
@@ -64,7 +59,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'massage',
-    emoji: '💆',
     de: 'Massage & Wellness',
     en: 'Massage & wellness',
     group: 'health',
@@ -77,7 +71,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'physio',
-    emoji: '🦴',
     de: 'Physiotherapie',
     en: 'Physiotherapy',
     group: 'health',
@@ -90,7 +83,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'medical',
-    emoji: '🩺',
     de: 'Arzt- & Therapiepraxis',
     en: 'Medical practice',
     group: 'health',
@@ -103,7 +95,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'dental',
-    emoji: '🦷',
     de: 'Zahnarzt',
     en: 'Dentist',
     group: 'health',
@@ -115,7 +106,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'pets',
-    emoji: '🐕',
     de: 'Hundesalon & Tierpraxis',
     en: 'Pet grooming & vet',
     group: 'health',
@@ -128,7 +118,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'fitness',
-    emoji: '🏋️',
     de: 'Fitness & Personal Training',
     en: 'Fitness & personal training',
     group: 'sport',
@@ -140,7 +129,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'yoga',
-    emoji: '🧘',
     de: 'Yoga & Pilates',
     en: 'Yoga & pilates',
     group: 'sport',
@@ -152,7 +140,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'tattoo',
-    emoji: '🖋️',
     de: 'Tattoo & Piercing',
     en: 'Tattoo & piercing',
     group: 'beauty',
@@ -165,7 +152,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'driving',
-    emoji: '🚗',
     de: 'Fahrschule',
     en: 'Driving school',
     group: 'education',
@@ -177,7 +163,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'tutoring',
-    emoji: '📚',
     de: 'Nachhilfe & Kurse',
     en: 'Tutoring & courses',
     group: 'education',
@@ -189,7 +174,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'consulting',
-    emoji: '💼',
     de: 'Beratung & Coaching',
     en: 'Consulting & coaching',
     group: 'service',
@@ -201,7 +185,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'photo',
-    emoji: '📷',
     de: 'Fotografie',
     en: 'Photography',
     group: 'service',
@@ -213,7 +196,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'repair',
-    emoji: '🔧',
     de: 'Werkstatt & Reparatur',
     en: 'Workshop & repair',
     group: 'service',
@@ -226,7 +208,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'transport',
-    emoji: '🚕',
     de: 'Taxi & Fahrdienst',
     en: 'Taxi & transport',
     group: 'service',
@@ -239,7 +220,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'cleaning',
-    emoji: '🧽',
     de: 'Reinigung & Handwerk',
     en: 'Cleaning & trades',
     group: 'service',
@@ -251,7 +231,6 @@ export const industries: IndustryTemplate[] = [
   },
   {
     id: 'other',
-    emoji: '✨',
     de: 'Etwas anderes',
     en: 'Something else',
     group: 'other',

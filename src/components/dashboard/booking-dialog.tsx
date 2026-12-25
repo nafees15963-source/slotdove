@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { fromZonedTime, formatInTimeZone } from 'date-fns-tz';
-import { Check, ChevronDown, Sparkles, Star, Wand2, AlertTriangle } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { Dialog } from '../ui/dialog';
 import { Button } from '../ui/button';
 import { useI18n } from '../providers';
@@ -39,7 +39,7 @@ export function BookingDialog({ open, onClose, prefill }: { open: boolean; onClo
   const [phone, setPhone] = useState(prefill?.phone || '');
   const [email, setEmail] = useState(prefill?.email || '');
   const [notes, setNotes] = useState('');
-  const [more, setMore] = useState(!!(prefill?.email || prefill?.phone));
+  const [more, setMore] = useState(!!(prefill?.email || prefill?.phone || prefill?.staffId));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [idempotency] = useState(() => crypto.randomUUID());
@@ -147,7 +147,7 @@ export function BookingDialog({ open, onClose, prefill }: { open: boolean; onClo
           re = Number(r.ends.slice(0, 2)) * 60 + Number(r.ends.slice(3, 5));
         return rs <= start && re >= end;
       });
-      if (!inside) warnings.push(de ? 'Außerhalb der Arbeitszeit dieser Person – du kannst trotzdem speichern.' : 'Outside this person’s working hours – you can still save.');
+      if (!inside) warnings.push(de ? 'Außerhalb der Arbeitszeit dieser Person. Du kannst trotzdem speichern.' : 'Outside this person’s working hours. You can still save.');
     }
     const startIso = fromZonedTime(`${date}T${time}:00`, tz).toISOString();
     if (startIso < new Date().toISOString()) warnings.push(de ? 'Dieser Zeitpunkt liegt in der Vergangenheit (Nachtrag).' : 'This time is in the past (back-dated entry).');
@@ -170,7 +170,7 @@ export function BookingDialog({ open, onClose, prefill }: { open: boolean; onClo
         notes,
         idempotency_key: idempotency,
       });
-      toast.success(de ? 'Termin gespeichert 🎉' : 'Appointment saved 🎉');
+      toast.success(de ? 'Termin gespeichert' : 'Appointment saved');
       onClose();
       router.refresh();
     } catch (e) {
@@ -185,12 +185,11 @@ export function BookingDialog({ open, onClose, prefill }: { open: boolean; onClo
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()} title={de ? 'Neuer Termin' : 'New appointment'} description={de ? 'Nur Leistung, Zeit und Name sind nötig.' : 'Only service, time and name are required.'}>
       <div className="booking-dialog">
-        {w.features.includes('assistant') && (
-          <div className="ai-input">
-            <Sparkles size={16} />
+        {w.features.includes('assistant') && !prefill?.serviceId && (
+          <div className="sentence">
             <input
               value={text}
-              placeholder={de ? 'KI-Schnelleingabe: „Morgen 14 Uhr Haarschnitt Anna“' : 'AI quick add: “tomorrow 2pm haircut Anna”'}
+              placeholder={de ? 'Morgen 14 Uhr Haarschnitt Anna' : 'Tomorrow 2pm haircut Anna'}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -200,20 +199,19 @@ export function BookingDialog({ open, onClose, prefill }: { open: boolean; onClo
               }}
               aria-label={de ? 'Termin in einem Satz beschreiben' : 'Describe the appointment in one sentence'}
             />
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => smartFill(text)} disabled={!text.trim() || smartBusy}>
-              {smartBusy ? <span className="spinner" /> : <Wand2 size={14} />}
-              {smartBusy ? (de ? 'KI denkt …' : 'Thinking …') : de ? 'Ausfüllen' : 'Fill in'}
+            <button type="button" className="btn btn-outline" onClick={() => smartFill(text)} disabled={!text.trim() || smartBusy}>
+              {smartBusy && <span className="spinner" />}
+              {de ? 'Ausfüllen' : 'Fill in'}
             </button>
           </div>
         )}
         {smartNote && (
-          <div className="ai-note fade-in">
-            <Sparkles size={14} /> {smartNote}
-          </div>
+          <p className="notice fade-in" role="status">
+            {smartNote}
+          </p>
         )}
         <div className="step-block">
           <div className="step-label">
-            <span>1</span>
             {de ? 'Leistung' : 'Service'}
           </div>
           {services.length ? (
@@ -223,7 +221,7 @@ export function BookingDialog({ open, onClose, prefill }: { open: boolean; onClo
                   <span className="choice-dot" style={{ background: s.color }} />
                   <strong>{s.name}</strong>
                   <small>
-                    {s.duration_minutes} Min · {new Intl.NumberFormat(locale, { style: 'currency', currency: w.business.currency }).format(s.price_cents / 100)}
+                    {s.duration_minutes} {de ? 'Min.' : 'min'}, {new Intl.NumberFormat(locale, { style: 'currency', currency: w.business.currency }).format(s.price_cents / 100)}
                   </small>
                 </button>
               ))}
@@ -234,7 +232,6 @@ export function BookingDialog({ open, onClose, prefill }: { open: boolean; onClo
         </div>
         <div className="step-block">
           <div className="step-label">
-            <span>2</span>
             {de ? 'Tag' : 'Day'}
           </div>
           <div className="row wrap">
@@ -248,31 +245,27 @@ export function BookingDialog({ open, onClose, prefill }: { open: boolean; onClo
         </div>
         <div className="step-block">
           <div className="step-label">
-            <span>3</span>
             {de ? 'Uhrzeit' : 'Time'}
             <InfoTip
-              visual="slot-grid"
               text={
                 de
-                  ? 'Vorschläge sind freie Zeiten laut Wochenplan. ★ = füllt eine Lücke im Kalender (KI-Empfehlung). Du kannst jede beliebige Uhrzeit eingeben – auch außerhalb der Arbeitszeit.'
-                  : 'Suggestions are free times from the week plan. ★ = fills a gap (AI pick). You can enter any time, even outside working hours.'
+                  ? 'Freie Zeiten laut Wochenplan. Hervorgehobene Zeiten schließen eine Lücke. Du kannst jede Uhrzeit eintragen, auch außerhalb der Arbeitszeit.'
+                  : 'Free times from the week plan. Highlighted times close a gap. You can enter any time, even outside working hours.'
               }
             />
           </div>
           <div className="slot-row">
             {slots.slice(0, 18).map((s) => (
-              <button type="button" key={s.time} className={`chip slot ${time === s.time ? 'on' : ''} ${best.has(s.time) ? 'best' : ''}`} onClick={() => setTime(s.time)}>
-                {best.has(s.time) && <Star size={11} />}
+              <button type="button" key={s.time} className={`chip slot ${time === s.time ? 'on' : ''} ${best.has(s.time) ? 'best' : ''}`} title={best.has(s.time) ? (de ? 'Schließt eine Lücke' : 'Closes a gap') : undefined} onClick={() => setTime(s.time)}>
                 {s.time}
               </button>
             ))}
-            {!slots.length && <small className="muted">{de ? 'Keine Vorschläge – gib einfach eine Uhrzeit ein.' : 'No suggestions – just type a time.'}</small>}
+            {!slots.length && <small className="muted">{de ? 'Keine freien Zeiten im Wochenplan. Trag einfach eine Uhrzeit ein.' : 'No free times in the week plan. Just enter a time.'}</small>}
             <input type="time" step={300} className="chip-input" value={time} onChange={(e) => setTime(e.target.value)} aria-label={de ? 'Eigene Uhrzeit' : 'Custom time'} />
           </div>
         </div>
         <div className="step-block">
           <div className="step-label">
-            <span>4</span>
             {de ? 'Kunde' : 'Customer'}
           </div>
           <input
@@ -305,7 +298,7 @@ export function BookingDialog({ open, onClose, prefill }: { open: boolean; onClo
               ))}
             </div>
           )}
-          {customerId && <small className="purple">✓ {de ? 'Bestehender Kunde ausgewählt' : 'Existing customer selected'}</small>}
+          {customerId && <small className="muted">{de ? 'Bestehender Kunde ausgewählt' : 'Existing customer selected'}</small>}
         </div>
         <button type="button" className="more-toggle" onClick={() => setMore(!more)} aria-expanded={more}>
           <ChevronDown size={14} style={{ transform: more ? 'rotate(180deg)' : undefined }} />
@@ -334,7 +327,7 @@ export function BookingDialog({ open, onClose, prefill }: { open: boolean; onClo
               <div className="field">
                 <label htmlFor="bd-email">
                   {de ? 'E-Mail' : 'Email'}
-                  <InfoTip text={de ? 'Mit E-Mail bekommt der Kunde automatisch Bestätigung und Erinnerung.' : 'With an email the customer automatically gets confirmations and reminders.'} visual="bell" />
+                  <InfoTip text={de ? 'Mit E-Mail bekommt der Kunde automatisch Bestätigung und Erinnerung.' : 'With an email the customer automatically gets confirmations and reminders.'} />
                 </label>
                 <input id="bd-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
               </div>
@@ -347,7 +340,7 @@ export function BookingDialog({ open, onClose, prefill }: { open: boolean; onClo
         )}
         {warnings.map((wn) => (
           <div className="notice notice-warn" key={wn}>
-            <AlertTriangle size={14} /> {wn}
+            {wn}
           </div>
         ))}
         {error && (
@@ -357,16 +350,16 @@ export function BookingDialog({ open, onClose, prefill }: { open: boolean; onClo
         )}
         <div className="booking-summary">
           <span>
-            {service?.name || '—'} · {fmtDay(date, dayChips.indexOf(date) >= 0 ? dayChips.indexOf(date) : 9)}
-            {dayChips.indexOf(date) < 0 && ` ${new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'))}`} · {time || '--:--'}
-            {name && ` · ${name}`}
+            {service?.name || (de ? 'Leistung wählen' : 'Choose a service')}, {fmtDay(date, dayChips.indexOf(date) >= 0 ? dayChips.indexOf(date) : 9)}
+            {dayChips.indexOf(date) < 0 && ` ${new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'))}`}, {time || (de ? 'Uhrzeit fehlt' : 'time missing')}
+            {name && `, ${name}`}
           </span>
           <div className="row">
             <Button type="button" variant="outline" onClick={onClose}>
               {de ? 'Abbrechen' : 'Cancel'}
             </Button>
             <Button type="button" onClick={save} disabled={busy || !services.length}>
-              {busy ? <span className="spinner" /> : <Check size={15} />}
+              {busy && <span className="spinner" />}
               {de ? 'Termin speichern' : 'Save appointment'}
             </Button>
           </div>

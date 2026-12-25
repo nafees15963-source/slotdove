@@ -17,7 +17,7 @@ export function CustomerChat({ token, business }: { token: string; business: str
   const load = useCallback(async () => {
     try {
       const r = await api<{ messages: Message[] }>('/api/public/chat', 'POST', { token, action: 'list' });
-      setMessages(r.messages);
+      setMessages(r.messages || []);
       if (r.messages.length) setOpen(true);
     } catch {
       /* chat optional */
@@ -28,7 +28,10 @@ export function CustomerChat({ token, business }: { token: string; business: str
     const timer = setInterval(() => document.visibilityState === 'visible' && load(), 8000);
     return () => clearInterval(timer);
   }, [load]);
-  useEffect(() => list.current?.scrollTo({ top: list.current.scrollHeight }), [messages.length]);
+  useEffect(() => {
+    // Braces matter: newer browsers return a promise from scrollTo, which is not a clean-up function.
+    list.current?.scrollTo({ top: list.current.scrollHeight });
+  }, [messages.length]);
   if (!open)
     return (
       <button className="btn btn-outline" onClick={() => setOpen(true)}>

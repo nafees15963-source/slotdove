@@ -97,24 +97,22 @@ test.describe('real staging workflows', () => {
     await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: 'Review & book', exact: true }).click();
     await page.getByRole('button', { name: 'Confirm appointment', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'You’re booked.' })).toBeVisible();
-    await page.getByRole('link', { name: 'Manage appointment', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'You are booked.' })).toBeVisible();
+    await page.getByRole('link', { name: 'Manage booking', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'E2E Consultation' })).toBeVisible();
     page.once('dialog', (dialog) => dialog.accept());
-    await page.getByRole('button', { name: 'Cancelled', exact: true }).click();
+    await page.getByRole('button', { name: 'Cancel appointment', exact: true }).click();
     await expect(page.getByText(/Cancelled/)).toBeVisible();
   });
 });
 test('marketing navigation and language preference', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Your time.');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('One sentence');
   await page.getByRole('button', { name: 'Switch to German' }).first().click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Deine Zeit.');
-  await page
-    .getByRole('link', { name: /Jetzt starten/ })
-    .first()
-    .click();
-  await expect(page).toHaveURL(/signup/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Ein Satz');
+  await page.getByRole('link', { name: 'Kostenlos voranmelden' }).first().click();
+  await expect(page).toHaveURL(/#warteliste$/);
+  await expect(page.locator('#warteliste form')).toBeInViewport();
 });
 test('admin center rejects an unauthenticated visitor', async ({ page }) => {
   await page.goto('/admin');

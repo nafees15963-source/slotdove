@@ -1,5 +1,5 @@
 'use client';
-import { CalendarDays, Plus, ArrowUpRight } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useI18n } from '../providers';
 import { Button } from '../ui/button';
@@ -18,12 +18,9 @@ export function Empty({
   const { t } = useI18n();
   return (
     <div className="empty">
-      <div className="empty-icon">
-        <CalendarDays size={25} strokeWidth={1.4} />
-      </div>
       <h3>{title || t.empty}</h3>
       <p>{description || t.createFirst}</p>
-      {action && <div style={{ marginTop: 10 }}>{action}</div>}
+      {action && <div className="empty-action">{action}</div>}
     </div>
   );
 }
@@ -52,7 +49,6 @@ export function Status({ status }: { status: Booking['status'] }) {
     <span
       className={`badge ${status === 'confirmed' || status === 'completed' ? 'badge-green' : status === 'cancelled' || status === 'no_show' ? 'badge-red' : 'badge-amber'}`}
     >
-      <span className="dot" />
       {t[status]}
     </span>
   );
@@ -90,7 +86,7 @@ export function BookingTable({
         </thead>
         <tbody>
           {bookings.map((b) => (
-            <tr key={b.id}>
+            <tr key={b.id} className="row-link" onClick={() => onSelect(b)}>
               <td>
                 <div className="row">
                   <span className="avatar">{b.customer_name.slice(0, 2).toUpperCase()}</span>
@@ -107,9 +103,8 @@ export function BookingTable({
               </td>
               <td>
                 {b.service_name}
-                {b.booking_number && <code className="num"> {b.booking_number}</code>}
-                <br />
-                <small>{w.staff.find((s) => s.id === b.staff_id)?.name}</small>
+                
+                <small className="sub">{w.staff.find((s) => s.id === b.staff_id)?.name || (locale === 'de' ? 'Noch niemand zugeordnet' : 'Nobody assigned yet')}</small>
               </td>
               <td>{dateLabel(b.starts_at, w.business.timezone, locale)}</td>
               <td>
@@ -119,10 +114,13 @@ export function BookingTable({
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => onSelect(b)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelect(b);
+                  }}
                   aria-label={`${t.view}: ${b.customer_name}`}
                 >
-                  <ArrowUpRight size={15} />
+                  <ChevronRight size={17} />
                 </Button>
               </td>
             </tr>

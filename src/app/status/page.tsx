@@ -31,7 +31,6 @@ export default async function Page() {
   return (
     <LegalPage title="Status">
       <div className={`status-hero status-${level}`}>
-        <span className="status-dot" />
         <strong>{label}</strong>
       </div>
       {status.message && <p className="notice">{status.message}</p>}
@@ -40,7 +39,7 @@ export default async function Page() {
           {rows.map(([name, ok]) => (
             <tr key={name}>
               <td>{name}</td>
-              <td>{ok ? '● in Betrieb' : '● gestört'}</td>
+              <td className={ok ? 'ok' : 'down'}>{ok ? 'in Betrieb' : 'gestört'}</td>
             </tr>
           ))}
         </tbody>

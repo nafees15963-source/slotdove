@@ -241,7 +241,7 @@ export async function think(d: BrainData, history: { role: 'user' | 'assistant';
       }
       case 'search_help': {
         const i = locale === 'de' ? 0 : 1;
-        const docs = [...faq.map((f) => ({ t: f.q[i], b: f.a[i], href: f.href })), ...Object.values(tutorials).flatMap((tu) => tu.steps.map((s) => ({ t: `${tu.title[i]}: ${s.title[i]}`, b: s.text[i], href: `/dashboard/${tu.id === 'overview' ? '' : tu.id}` })))];
+        const docs = [...faq.map((f) => ({ t: `${f.title[i]} ${f.q[i]}`, b: f.a[i], href: f.href })), ...Object.values(tutorials).flatMap((tu) => tu.steps.map((s) => ({ t: `${tu.title[i]}: ${s.title[i]}`, b: s.text[i], href: `/dashboard/${tu.id === 'overview' ? '' : tu.id}` })))];
         return { results: new SearchIndex(docs, (x) => `${x.t} ${x.b}`).search(String(a.question || ''), 4).map((r) => r.item) };
       }
       default:
@@ -253,7 +253,7 @@ export async function think(d: BrainData, history: { role: 'user' | 'assistant';
     x.setUTCDate(x.getUTCDate() + n - 1);
     return `${dayNames[x.getUTCDay()].slice(0, 2)} ${x.toISOString().slice(0, 10)}`;
   }).join(', ');
-  const system = `Du bist „Slotdove KI“, der Assistent in der Termin-App Slotdove für das Unternehmen „${d.business.name}“ (${d.business.industry}).
+  const system = `Du bist der KI-Assistent in der Termin-App Slotdove für das Unternehmen „${d.business.name}“ (${d.business.industry}).
 Jetzt: ${dayNames[new Date(today + 'T12:00:00Z').getUTCDay()]}, ${today} ${formatInTimeZone(now, tz, 'HH:mm')} (${tz}). Rolle des Nutzers: ${d.role}.
 Kalender (gestern bis +13 Tage, nutze ihn für Wochentage, rechne NICHT selbst): ${calendar}. Eine Woche läuft Montag bis Sonntag.
 Regeln:

@@ -1,14 +1,9 @@
 import { test, expect } from '@playwright/test';
 
-test.use({
-  launchOptions: process.env.E2E_CHROMIUM_EXECUTABLE
-    ? { executablePath: process.env.E2E_CHROMIUM_EXECUTABLE, args: ['--no-sandbox'] }
-    : {},
-});
-
 test('public pages fit the viewport and admin has a separate sign in', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  page.on('response', (r) => r.status() >= 400 && r.url().includes('/_next/') && errors.push(`${r.status()} ${r.url()}`));
   for (const path of [
     '/',
     '/de',
@@ -26,6 +21,7 @@ test('public pages fit the viewport and admin has a separate sign in', async ({ 
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       path,
     ).toBe(true);
+    expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily), path).toContain('Hanken');
   }
   await page.goto('/admin/login');
   await expect(page.locator('.auth-form h1')).toContainText(

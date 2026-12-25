@@ -3,13 +3,13 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { fromZonedTime, formatInTimeZone } from 'date-fns-tz';
-import { Copy, Check, Clock3, Download, MessageCircle } from 'lucide-react';
+import { Copy, Mail, MessageCircle, Phone } from 'lucide-react';
 import { Dialog } from '../ui/dialog';
 import { Button } from '../ui/button';
 import { useI18n } from '../providers';
 import { useWorkspace } from './shell';
 import { api, friendlyError } from '@/lib/api-client';
-import { dateLabel, staffForService } from '@/lib/utils';
+import { dateLabel, money, staffForService } from '@/lib/utils';
 import type { Booking, Customer, Service, Staff } from '@/lib/types';
 import { Status } from './common';
 import { InfoTip } from '../tutorial';
@@ -135,10 +135,10 @@ export function EntityForm({
       <label htmlFor={`f-${name}`}>
         {label}
         {name === 'buffer_before' && (
-          <InfoTip visual="buffer" text={locale === 'de' ? 'Minuten, die VOR dem Termin frei bleiben, z. B. zum Vorbereiten. Kunden sehen das nicht.' : 'Minutes kept free BEFORE the appointment, e.g. to prepare.'} />
+          <InfoTip text={locale === 'de' ? 'Minuten, die VOR dem Termin frei bleiben, z. B. zum Vorbereiten. Kunden sehen das nicht.' : 'Minutes kept free BEFORE the appointment, e.g. to prepare.'} />
         )}
         {name === 'buffer_after' && (
-          <InfoTip visual="buffer" text={locale === 'de' ? 'Minuten NACH dem Termin, z. B. zum Aufräumen. Der nächste Termin beginnt frühestens danach.' : 'Minutes AFTER the appointment, e.g. to clean up.'} />
+          <InfoTip text={locale === 'de' ? 'Minuten NACH dem Termin, z. B. zum Aufräumen. Der nächste Termin beginnt frühestens danach.' : 'Minutes AFTER the appointment, e.g. to clean up.'} />
         )}
         {name === 'duration_minutes' && (
           <InfoTip text={locale === 'de' ? 'Wie lange der Termin für den Kunden dauert.' : 'How long the appointment lasts for the customer.'} />
@@ -209,11 +209,11 @@ export function EntityForm({
                   0,
                   100000,
                 )}
-                {input('color', t.color, 'color', init?.color ?? '#0d7f79')}
+                {input('color', t.color, 'color', init?.color ?? '#b4472f')}
                 <div className="field">
                   <label htmlFor="f-art">{locale === 'de' ? 'Bild' : 'Picture'}</label>
                   <select id="f-art" name="art" defaultValue={init?.art || ''}>
-                    <option value="">{locale === 'de' ? 'Automatisch (KI erkennt die Leistung)' : 'Automatic (AI recognises the service)'}</option>
+                    <option value="">{locale === 'de' ? 'Automatisch nach Leistung' : 'Automatic by service'}</option>
                     {Object.keys(artLabels).map((k) => (
                       <option key={k} value={k}>
                         {artLabels[k][locale === 'de' ? 1 : 0]}
@@ -246,7 +246,7 @@ export function EntityForm({
                               price: `${(form.elements.namedItem('price') as HTMLInputElement).value} ${w.business.currency}`,
                             });
                             (form.elements.namedItem('description') as HTMLTextAreaElement).value = r.text;
-                            toast.message(locale === 'de' ? 'KI-Vorschlag eingefügt – bitte prüfen und anpassen.' : 'AI suggestion inserted – please review.');
+                            toast.message(locale === 'de' ? 'KI-Vorschlag eingefügt. Bitte prüfen und anpassen.' : 'AI suggestion inserted – please review.');
                           } catch (err) {
                             toast.error(locale === 'de' ? 'Die KI ist gerade nicht erreichbar.' : 'AI is unavailable right now.');
                             console.warn(err);
@@ -255,7 +255,7 @@ export function EntityForm({
                           }
                         }}
                       >
-                        {writing ? <span className="spinner" /> : '✨'} {locale === 'de' ? 'Mit KI schreiben' : 'Write with AI'}
+                        {writing && <span className="spinner" />} {locale === 'de' ? 'Vorschlag schreiben lassen (KI)' : 'Suggest a text (AI)'}
                       </button>
                     )}
                   </label>
@@ -352,7 +352,7 @@ export function EntityForm({
             )}
             {kind === 'booking' && (
               <>
-                {input('datetime', `${t.date} · ${w.business.timezone}`, 'datetime-local')}
+                {input('datetime', `${t.date}, ${w.business.timezone}`, 'datetime-local')}
                 {input('name', t.name)}
                 {input('email', t.email, 'email')}
                 {input('phone', t.phone, 'tel', undefined, false)}
@@ -406,7 +406,7 @@ export function EntityForm({
             <Button
               disabled={busy || (['hours', 'block'].includes(kind) && !staff.length) || (kind === 'booking' && !selectedService)}
             >
-              {busy ? <span className="spinner" /> : <Check size={15} />}{' '}
+              {busy && <span className="spinner" />}
               {kind === 'booking' ? t.saveBooking : t.save}
             </Button>
           </div>
@@ -427,6 +427,7 @@ export function BookingDetail({
     router = useRouter();
   const [busy, setBusy] = useState(false),
     [reschedule, setReschedule] = useState(false);
+  const contact = booking && w.customers.find((c) => c.id === booking.customer_id);
   async function update(patch: Record<string, unknown>) {
     if (!booking) return;
     setBusy(true);
@@ -452,36 +453,62 @@ export function BookingDetail({
     >
       {booking && (
         <div className="stack">
-          <div className="spread">
-            <div className="row">
-              <span className="avatar">{booking.customer_name.slice(0, 2).toUpperCase()}</span>
-              <strong>{booking.customer_name}</strong>
+          <div className="slip" style={{ '--c': w.services.find((s) => s.id === booking.service_id)?.color } as React.CSSProperties}>
+            <div className="spread">
+              <strong>{dateLabel(booking.starts_at, w.business.timezone, locale)}</strong>
+              <Status status={booking.status} />
             </div>
-            <Status status={booking.status} />
-          </div>
-          <div className="booking-review">
-            <div className="row">
-              <Clock3 size={16} />
-              {dateLabel(booking.starts_at, w.business.timezone, locale)}
-            </div>
-            <small>
-              {w.business.timezone} · {w.staff.find((s) => s.id === booking.staff_id)?.name}
-            </small>
-            {booking.booking_number && (
-              <button
-                type="button"
-                className="booking-number"
-                title={locale === 'de' ? 'Buchungsnummer kopieren' : 'Copy booking number'}
-                onClick={async () => {
-                  await navigator.clipboard.writeText(booking.booking_number);
-                  toast.success(t.copied);
-                }}
-              >
-                # {booking.booking_number}
-              </button>
-            )}
+            <dl>
+              <div>
+                <dt>{t.customer}</dt>
+                <dd>{booking.customer_name}</dd>
+              </div>
+              <div>
+                <dt>{t.employee}</dt>
+                <dd>{w.staff.find((s) => s.id === booking.staff_id)?.name || (locale === 'de' ? 'Noch niemand' : 'Nobody yet')}</dd>
+              </div>
+              {w.role !== 'staff' && (
+                <div>
+                  <dt>{t.price}</dt>
+                  <dd>{money(booking.price_cents, w.business.currency, locale)}</dd>
+                </div>
+              )}
+              {booking.booking_number && (
+                <div>
+                  <dt>{locale === 'de' ? 'Buchungsnr.' : 'Booking no.'}</dt>
+                  <dd>
+                    <button
+                      type="button"
+                      className="copy-text"
+                      title={locale === 'de' ? 'Buchungsnummer kopieren' : 'Copy booking number'}
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(booking.booking_number);
+                        toast.success(t.copied);
+                      }}
+                    >
+                      {booking.booking_number}
+                      <Copy size={14} />
+                    </button>
+                  </dd>
+                </div>
+              )}
+            </dl>
             {booking.notes && <p>{booking.notes}</p>}
           </div>
+          {(contact?.phone || contact?.email) && (
+            <div className="row wrap">
+              {contact.phone && (
+                <a className="btn btn-outline btn-sm" href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`}>
+                  <Phone size={15} /> {contact.phone}
+                </a>
+              )}
+              {contact.email && (
+                <a className="btn btn-outline btn-sm" href={`mailto:${contact.email}`}>
+                  <Mail size={15} /> {contact.email}
+                </a>
+              )}
+            </div>
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -555,13 +582,12 @@ export function BookingDetail({
                   }
                 }}
               >
-                <MessageCircle size={13} />
+                <MessageCircle size={15} />
                 {locale === 'de' ? 'Nachricht senden' : 'Send message'}
               </Button>
             )}
             <Button variant="outline" size="sm" asChild>
               <a href={`/api/businesses/${w.business.id}/calendar-export?item=${booking.id}`}>
-                <Download size={13} />
                 {t.download}
               </a>
             </Button>
@@ -569,7 +595,7 @@ export function BookingDetail({
               <>
                 {booking.status === 'pending' && (
                   <Button size="sm" disabled={busy} onClick={() => update({ status: 'confirmed' })}>
-                    {t.confirmed}
+                    {locale === 'de' ? 'Termin bestätigen' : 'Confirm appointment'}
                   </Button>
                 )}
                 {booking.status === 'confirmed' && new Date(booking.starts_at) <= new Date() && (
@@ -580,7 +606,7 @@ export function BookingDetail({
                       disabled={busy}
                       onClick={() => update({ status: 'completed' })}
                     >
-                      {t.completed}
+                      {locale === 'de' ? 'War da' : 'Showed up'}
                     </Button>
                     <Button
                       variant="outline"
@@ -588,7 +614,7 @@ export function BookingDetail({
                       disabled={busy}
                       onClick={() => update({ status: 'no_show' })}
                     >
-                      {t.no_show}
+                      {locale === 'de' ? 'Nicht erschienen' : 'No-show'}
                     </Button>
                   </>
                 )}
@@ -605,7 +631,7 @@ export function BookingDetail({
                     if (confirm(t.cancelConfirm)) update({ status: 'cancelled' });
                   }}
                 >
-                  {t.cancelled}
+                  {locale === 'de' ? 'Termin absagen' : 'Cancel appointment'}
                 </Button>
               </>
             )}
@@ -625,7 +651,7 @@ export function BookingDetail({
               }}
             >
               <label htmlFor="reschedule">
-                {t.date} · {w.business.timezone}
+                {t.date} ({w.business.timezone})
               </label>
               <input
                 type="datetime-local"

@@ -125,7 +125,7 @@ export function PrivateLink({ invite = false }: { invite?: boolean }) {
           </>
         ) : booking ? (
           <>
-            <span className="badge badge-purple">{booking.business_name}</span>
+            <p>{booking.business_name}</p>
             <h2>{booking.service_name}</h2>
             {booking.booking_number && (
               <span className="booking-number">
@@ -137,7 +137,7 @@ export function PrivateLink({ invite = false }: { invite?: boolean }) {
               {dateLabel(booking.starts_at, booking.timezone, locale)}
             </div>
             <p>
-              {booking.timezone} · {t[booking.status as 'confirmed'] || booking.status}
+              {t[booking.status as 'confirmed'] || booking.status}
             </p>
             {['confirmed', 'pending'].includes(booking.status) && (
               <div className="row wrap">
@@ -149,7 +149,7 @@ export function PrivateLink({ invite = false }: { invite?: boolean }) {
                   {t.reschedule}
                 </Button>
                 <Button variant="danger" onClick={() => action('cancel')} disabled={busy}>
-                  {t.cancelled}
+                  {locale === 'de' ? 'Termin absagen' : 'Cancel appointment'}
                 </Button>
               </div>
             )}

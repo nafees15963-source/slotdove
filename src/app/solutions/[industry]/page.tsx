@@ -1,97 +1,77 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowRight, Check } from 'lucide-react';
 import { MarketingNav, MarketingFooter } from '@/components/marketing';
-import { getLocale, getMessages } from '@/lib/i18n/server';
-const industries = {
+import { getLocale } from '@/lib/i18n/server';
+import { industries as templates } from '@/lib/industries';
+import { money } from '@/lib/utils';
+const pages: Record<string, { template: string; de: [string, string]; en: [string, string] }> = {
   beauty: {
-    en: [
-      'Beautiful appointments. Beautiful days.',
-      'Give every haircut, treatment, and consultation its own time. Assign qualified staff and protect the preparation and cleanup time between clients.',
-    ],
-    de: [
-      'Schöne Termine. Schöne Tage.',
-      'Gib jedem Haarschnitt, jeder Behandlung und jeder Beratung ihren eigenen Raum. Ordne passende Mitarbeitende zu und plane Vorbereitungs- und Aufräumzeiten ein.',
-    ],
+    template: 'hair',
+    de: ['Termine für Friseure und Kosmetik', 'Jede Leistung hat ihre eigene Dauer und Zeit zum Aufräumen danach. Kunden wählen, zu wem sie möchten.'],
+    en: ['Appointments for hair and beauty', 'Every service has its own length and time to clean up afterwards. Customers choose who they want to see.'],
   },
   consultants: {
-    en: [
-      'A clearer calendar for clearer thinking.',
-      'Let clients book discovery calls and consulting sessions in your available hours. Keep a customer history and focus on your next conversation.',
-    ],
-    de: [
-      'Ein klarer Kalender für klare Gedanken.',
-      'Lass Kunden Kennenlerngespräche und Beratungen in deinen freien Zeiten buchen. Behalte ihre Terminhistorie im Blick und konzentriere dich auf das nächste Gespräch.',
-    ],
+    template: 'consulting',
+    de: ['Termine für Beratung', 'Klienten buchen Erstgespräche und Sitzungen in deinen freien Zeiten. Die Historie steht beim Kunden.'],
+    en: ['Appointments for consulting', 'Clients book first calls and sessions in your free times. The history sits with the customer.'],
   },
   coaches: {
-    en: [
-      'Make time for meaningful progress.',
-      'Create distinct sessions, set your boundaries, and give each client a simple route to their next appointment.',
-    ],
-    de: [
-      'Zeit für echte Fortschritte.',
-      'Lege verschiedene Sitzungen an, setze deine zeitlichen Grenzen und gib jedem Kunden einen einfachen Weg zum nächsten Termin.',
-    ],
+    template: 'consulting',
+    de: ['Termine für Coaching', 'Lege verschiedene Sitzungen an und bestimme, wie kurzfristig gebucht werden darf.'],
+    en: ['Appointments for coaching', 'Create different sessions and decide how short-notice people may book.'],
   },
   fitness: {
-    en: [
-      'A stronger rhythm for your studio.',
-      'Manage one-to-one training appointments with staff-specific hours, preparation buffers, and clear availability. Group classes are not part of this initial release.',
-    ],
-    de: [
-      'Ein besserer Rhythmus für dein Studio.',
-      'Verwalte persönliche Trainingstermine mit individuellen Teamzeiten, Vorbereitungspuffern und klarer Verfügbarkeit. Gruppenkurse gehören noch nicht zu dieser ersten Version.',
-    ],
+    template: 'fitness',
+    de: ['Termine für Personal Training', 'Einzeltermine mit eigenen Zeiten je Trainer und Puffer dazwischen. Gruppenkurse gehen noch nicht.'],
+    en: ['Appointments for personal training', 'One-to-one sessions with separate hours per trainer and buffers in between. Group classes are not supported yet.'],
   },
   tutors: {
-    en: [
-      'More learning. Less scheduling.',
-      'Let students book individual lessons, protect preparation time, and keep upcoming sessions together.',
-    ],
-    de: [
-      'Mehr Lernen. Weniger Terminabsprachen.',
-      'Lass Lernende Einzelstunden buchen, plane Vorbereitungszeit ein und behalte kommende Unterrichtstermine zusammen im Blick.',
-    ],
+    template: 'tutoring',
+    de: ['Termine für Nachhilfe', 'Schüler oder Eltern buchen Einzelstunden selbst. Zeit zur Vorbereitung bleibt frei.'],
+    en: ['Appointments for tutoring', 'Students or parents book lessons themselves. Preparation time stays free.'],
   },
   freelancers: {
-    en: [
-      'Your work, with room to breathe.',
-      'Offer consultations, project reviews, and individual services through one booking link. Choose your hours and stay in control of your day.',
-    ],
-    de: [
-      'Deine Arbeit. Mit Raum zum Atmen.',
-      'Biete Beratungen, Projektbesprechungen und individuelle Leistungen über einen Buchungslink an. Bestimme deine Arbeitszeiten und behalte deinen Tag in der Hand.',
-    ],
+    template: 'photo',
+    de: ['Termine für Selbstständige', 'Ein Link für Besprechungen und Aufträge. Du bestimmst, wann du erreichbar bist.'],
+    en: ['Appointments for freelancers', 'One link for meetings and jobs. You decide when you are available.'],
   },
 };
 export default async function Page({ params }: { params: Promise<{ industry: string }> }) {
   const { industry } = await params;
-  if (!(industry in industries)) notFound();
+  const page = Object.hasOwn(pages, industry) ? pages[industry] : null;
+  if (!page) notFound();
   const locale = await getLocale(),
-    t = await getMessages(),
-    [title, description] = industries[industry as keyof typeof industries][locale];
+    de = locale === 'de',
+    [title, text] = page[locale];
+  const template = templates.find((t) => t.id === page.template);
   return (
     <>
       <MarketingNav />
-      <main className="market-container marketing-section">
-        <div className="section-intro">
-          <div className="eyebrow">{t.solutions}</div>
-          <h1 style={{ margin: '25px 0' }}>{title}</h1>
-          <p>{description}</p>
-          <Link className="btn btn-primary btn-lg" style={{ marginTop: 30 }} href="/#warteliste">
-            {t.start}
-            <ArrowRight size={15} />
+      <main className="site solution">
+        <section>
+          <h1>{title}</h1>
+          <p>{text}</p>
+          <Link className="btn btn-primary btn-lg" href="/#warteliste">
+            {de ? 'Kostenlos voranmelden' : 'Pre-register for free'}
           </Link>
-        </div>
-        <div className="grid-3">
-          {[t.services, t.availability, t.booking].map((label) => (
-            <div className="panel panel-body" key={label}>
-              <Check className="purple" size={22} />
-              <h3 style={{ marginTop: 20 }}>{label}</h3>
-            </div>
-          ))}
-        </div>
+        </section>
+        {template && (
+          <section>
+            <h2>{de ? 'Damit startest du' : 'What you start with'}</h2>
+            <p>{de ? `Vorlage „${template.de}“. Namen, Dauer und Preise änderst du mit einem Klick.` : `Template “${template.en}”. Change names, length and prices with a click.`}</p>
+            <ul>
+              {template.services.map((s) => (
+                <li key={s.de}>
+                  <strong>{s[locale]}</strong>
+                  <span>
+                    {s.minutes} {de ? 'Min.' : 'min'}
+                  </span>
+                  <b>{money(s.price, 'EUR', locale)}</b>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </main>
       <MarketingFooter />
     </>

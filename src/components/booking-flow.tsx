@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ServiceArt } from '@/lib/service-art';
-import { ArrowLeft, ArrowRight, Check, Clock3, Copy, Globe2, MapPin, ShieldCheck, Download, Mail, Phone, Sun, Sunset, Moon, User } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Copy, MapPin, Download, Mail, Phone } from 'lucide-react';
 import { formatInTimeZone } from 'date-fns-tz';
 import { toast } from 'sonner';
 import { Brand } from './brand';
@@ -74,6 +74,7 @@ export function BookingFlow({ slug }: { slug: string }) {
     [staff, setStaff] = useState(''),
     [date, setDate] = useState(''),
     [slots, setSlots] = useState<Slot[]>([]),
+    [nextFree, setNextFree] = useState<{ date: string; start: string } | null>(null),
     [selected, setSelected] = useState<Slot | null>(null),
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
@@ -110,12 +111,18 @@ export function BookingFlow({ slug }: { slug: string }) {
     setBusy(true);
     setSelected(null);
     setSlots([]);
+    setNextFree(null);
     setError('');
     api<{ slots: Slot[] }>(
       `/api/public/${slug}?service=${service.id}&date=${date}${staff ? `&staff=${staff}` : ''}`,
     )
-      .then((data) => {
-        if (active) setSlots(data.slots);
+      .then(async (data) => {
+        if (!active) return;
+        setSlots(data.slots);
+        if (data.slots.length) return;
+        // Nobody should have to click through empty days.
+        const r = await api<{ next: { date: string; start: string } | null }>(`/api/public/${slug}?service=${service.id}&date=${date}&next=1${staff ? `&staff=${staff}` : ''}`).catch(() => null);
+        if (active) setNextFree(r?.next || null);
       })
       .catch((e) => {
         if (active) setError(friendlyError(e, locale));
@@ -170,7 +177,7 @@ export function BookingFlow({ slug }: { slug: string }) {
   const steps = [dl ? 'Leistung' : 'Service', dl ? 'Termin' : 'Time', dl ? 'Daten' : 'Details', dl ? 'Prüfen' : 'Review'];
   const today = b ? formatInTimeZone(new Date(), b.timezone, 'yyyy-MM-dd') : '';
   const days = b
-    ? Array.from({ length: 21 }, (_, n) => {
+    ? Array.from({ length: 28 }, (_, n) => {
         const d = new Date(today + 'T12:00:00Z');
         d.setUTCDate(d.getUTCDate() + n);
         return d.toISOString().slice(0, 10);
@@ -178,16 +185,16 @@ export function BookingFlow({ slug }: { slug: string }) {
     : [];
   const hourOf = (iso: string) => Number(formatInTimeZone(iso, b?.timezone || 'UTC', 'H'));
   const groups = [
-    { key: 'am', label: dl ? 'Vormittag' : 'Morning', Icon: Sun, list: slots.filter((x) => hourOf(x.start) < 12) },
-    { key: 'pm', label: dl ? 'Nachmittag' : 'Afternoon', Icon: Sunset, list: slots.filter((x) => hourOf(x.start) >= 12 && hourOf(x.start) < 17) },
-    { key: 'ev', label: dl ? 'Abend' : 'Evening', Icon: Moon, list: slots.filter((x) => hourOf(x.start) >= 17) },
+    { key: 'am', label: dl ? 'Vormittag' : 'Morning', list: slots.filter((x) => hourOf(x.start) < 12) },
+    { key: 'pm', label: dl ? 'Nachmittag' : 'Afternoon', list: slots.filter((x) => hourOf(x.start) >= 12 && hourOf(x.start) < 17) },
+    { key: 'ev', label: dl ? 'Abend' : 'Evening', list: slots.filter((x) => hourOf(x.start) >= 17) },
   ].filter((g) => g.list.length);
   const staffFor = (sid: string) => catalog?.assignments.filter((a) => a.service_id === sid).map((a) => catalog.staff.find((st) => st.id === a.staff_id)).filter(Boolean) as { id: string; name: string }[];
   const time = (iso: string) => new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: b?.timezone }).format(new Date(iso));
-  const accent = b?.brand_color || '#0d7f79';
+  const accent = b?.brand_color || '#b4472f';
   const validDetails = details.name.trim().length >= 2 && /.+@.+\..+/.test(details.email) && details.consent;
   return (
-    <div className="bk" style={{ ['--accent' as string]: accent }}>
+    <div className="bk" style={{ ['--brand' as string]: accent }}>
       <header className="bk-top">
         {b ? (
           <span className="bk-top-name">
@@ -206,7 +213,6 @@ export function BookingFlow({ slug }: { slug: string }) {
         </div>
       ) : !catalog || !b ? (
         <div className="bk-center">
-          <Globe2 size={40} className="purple" />
           <h1>{t.unavailable}</h1>
           <p>{error || t.unavailableText}</p>
           <Button variant="outline" asChild>
@@ -261,14 +267,11 @@ export function BookingFlow({ slug }: { slug: string }) {
             <section className="bk-card" key={receipt ? 'done' : step}>
               {receipt ? (
                 <div className="bk-success">
-                  <div className="bk-check" aria-hidden>
-                    <span className="bk-check-ring" />
-                    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-                      <path className="bk-check-path" d="M5 12.5l4.5 4.5L19 7.5" />
-                    </svg>
+                  <div className="stamp" aria-hidden>
+                    {receipt.status === 'pending' ? (dl ? 'Angefragt' : 'Requested') : dl ? 'Gebucht' : 'Booked'}
                   </div>
                   <h2>{receipt.status === 'pending' ? (dl ? 'Anfrage gesendet.' : 'Request sent.') : dl ? 'Du bist gebucht.' : 'You are booked.'}</h2>
-                  <p className="muted">{receipt.status === 'pending' ? (dl ? 'Das Unternehmen bestätigt deine Anfrage in Kürze.' : 'The business will confirm your request shortly.') : dl ? 'Wir freuen uns auf dich!' : 'We look forward to seeing you!'}</p>
+                  <p className="muted">{receipt.status === 'pending' ? (dl ? 'Das Unternehmen bestätigt deine Anfrage in Kürze.' : 'The business will confirm your request shortly.') : dl ? 'Wir freuen uns auf dich.' : 'We look forward to seeing you.'}</p>
                   {receipt.booking_number && (
                     <button
                       className="bk-number"
@@ -312,13 +315,12 @@ export function BookingFlow({ slug }: { slug: string }) {
                     </Button>
                   </div>
                   <p className="bk-hint">
-                    <ShieldCheck size={14} />{' '}
                     {receipt.email_status === 'queued'
                       ? dl
                         ? 'Du bekommst gleich eine Bestätigung per E-Mail. Bewahre deinen privaten Link auf, um den Termin zu ändern oder dem Unternehmen zu schreiben.'
                         : 'A confirmation email is on its way. Keep your private link to change the appointment or message the business.'
                       : dl
-                        ? 'Bewahre deinen privaten Link und die Buchungsnummer auf – damit kannst du den Termin ändern oder dem Unternehmen schreiben.'
+                        ? 'Bewahre deinen privaten Link und die Buchungsnummer auf. Damit kannst du den Termin ändern oder dem Unternehmen schreiben.'
                         : 'Keep your private link and booking number to change the appointment or message the business.'}
                   </p>
                   <CustomerChat token={token} business={b.name} />
@@ -343,7 +345,7 @@ export function BookingFlow({ slug }: { slug: string }) {
                             <strong>{sv.name}</strong>
                             {sv.description && <small>{sv.description}</small>}
                             <em>
-                              <Clock3 size={13} /> {sv.duration_minutes} {t.minutes}
+                              {sv.duration_minutes} {t.minutes}
                             </em>
                           </span>
                           <b>{sv.price_cents ? money(sv.price_cents, b.currency, locale) : dl ? 'kostenlos' : 'free'}</b>
@@ -365,13 +367,13 @@ export function BookingFlow({ slug }: { slug: string }) {
                       </button>
                       {staffFor(service.id).map((st) => (
                         <button key={st.id} className={`chip ${staff === st.id ? 'on' : ''}`} onClick={() => setStaff(st.id)}>
-                          <User size={13} /> {st.name}
+                          {st.name}
                         </button>
                       ))}
                     </div>
                   )}
                   <div className="bk-days" role="listbox" aria-label={t.chooseDate}>
-                    {days.map((d) => {
+                    {[...days, ...(date && !days.includes(date) ? [date] : [])].map((d) => {
                       const dt = new Date(d + 'T12:00:00Z');
                       return (
                         <button key={d} role="option" aria-selected={date === d} className={`bk-day ${date === d ? 'on' : ''}`} onClick={() => setDate(d)}>
@@ -390,10 +392,10 @@ export function BookingFlow({ slug }: { slug: string }) {
                         ))}
                       </div>
                     ) : groups.length ? (
-                      groups.map(({ key, label, Icon, list }) => (
+                      groups.map(({ key, label, list }) => (
                         <div key={key} className="bk-slot-group">
                           <div className="bk-slot-label">
-                            <Icon size={14} /> {label}
+                            {label}
                           </div>
                           <div className="bk-slot-list">
                             {list.map((x) => (
@@ -413,8 +415,14 @@ export function BookingFlow({ slug }: { slug: string }) {
                       ))
                     ) : (
                       <div className="bk-empty">
-                        <p>{t.noSlots}</p>
-                        <small className="muted">{dl ? 'Wähle einen anderen Tag oben.' : 'Pick another day above.'}</small>
+                        <p>{dl ? 'An diesem Tag ist nichts mehr frei.' : 'Nothing free on this day.'}</p>
+                        {nextFree ? (
+                          <Button type="button" onClick={() => setDate(nextFree.date)}>
+                            {dl ? 'Nächster freier Termin:' : 'Next free time:'} {dateLabel(nextFree.start, b.timezone, locale)}
+                          </Button>
+                        ) : (
+                          <small>{dl ? 'Wähle oben einen anderen Tag oder ruf direkt an.' : 'Pick another day above or call directly.'}</small>
+                        )}
                       </div>
                     )}
                   </div>
@@ -459,7 +467,7 @@ export function BookingFlow({ slug }: { slug: string }) {
                       <ArrowLeft size={14} /> {t.back}
                     </button>
                     <Button disabled={!validDetails}>
-                      {t.next} <ArrowRight size={15} />
+                      {t.next}
                     </Button>
                   </div>
                 </form>
@@ -471,7 +479,7 @@ export function BookingFlow({ slug }: { slug: string }) {
                       <small>{t.service}</small>
                       <strong>{service.name}</strong>
                       <span className="muted">
-                        {service.duration_minutes} {t.minutes} · {money(service.price_cents, b.currency, locale)}
+                        {service.duration_minutes} {t.minutes}, {money(service.price_cents, b.currency, locale)}
                       </span>
                     </div>
                     <div>
@@ -484,7 +492,7 @@ export function BookingFlow({ slug }: { slug: string }) {
                     <div>
                       <small>{dl ? 'Für' : 'For'}</small>
                       <strong>{details.name}</strong>
-                      <span className="muted">{[details.email, details.phone].filter(Boolean).join(' · ')}</span>
+                      <span className="muted">{[details.email, details.phone].filter(Boolean).join(', ')}</span>
                     </div>
                   </div>
                   <p className="muted bk-pay">{t.paymentNote}</p>
@@ -498,7 +506,7 @@ export function BookingFlow({ slug }: { slug: string }) {
                       <ArrowLeft size={14} /> {t.back}
                     </button>
                     <Button size="lg" onClick={book} disabled={busy}>
-                      {busy ? <span className="spinner" /> : <Check size={16} />}
+                      {busy && <span className="spinner" />}
                       {dl ? 'Verbindlich buchen' : 'Confirm booking'}
                     </Button>
                   </div>
@@ -515,11 +523,11 @@ export function BookingFlow({ slug }: { slug: string }) {
                 <strong>{dl ? 'Deine Auswahl' : 'Your selection'}</strong>
                 <div className={`bk-sel ${service ? 'set' : ''}`}>
                   <small>{t.service}</small>
-                  <span>{service ? `${service.name} · ${service.duration_minutes} ${t.minutes}` : '—'}</span>
+                  <span>{service ? `${service.name}, ${service.duration_minutes} ${t.minutes}` : dl ? 'Noch offen' : 'Not chosen yet'}</span>
                 </div>
                 <div className={`bk-sel ${selected ? 'set' : ''}`}>
                   <small>{dl ? 'Termin' : 'Time'}</small>
-                  <span>{selected ? dateLabel(selected.start, b.timezone, locale) : '—'}</span>
+                  <span>{selected ? dateLabel(selected.start, b.timezone, locale) : dl ? 'Noch offen' : 'Not chosen yet'}</span>
                 </div>
                 {service && (
                   <div className="bk-total">
@@ -528,13 +536,13 @@ export function BookingFlow({ slug }: { slug: string }) {
                   </div>
                 )}
                 <p className="bk-hint">
-                  <ShieldCheck size={14} /> {dl ? 'Kostenlos stornierbar über deinen privaten Link.' : 'Free cancellation via your private link.'}
+                  {dl ? 'Ändern oder absagen kannst du später über deinen privaten Link.' : 'You can change or cancel later via your private link.'}
                 </p>
               </aside>
             )}
           </div>
           <footer className="bk-foot">
-            Powered by <Link href="/">Slotdove</Link> · <Link href="/datenschutz">{t.privacy}</Link>
+            {dl ? 'Online-Termine mit' : 'Online booking by'} <Link href="/">Slotdove</Link>. <Link href="/datenschutz">{t.privacy}</Link>
             <br />
             {dl
               ? 'Für Termine und Leistungen ist allein der jeweilige Betrieb verantwortlich. Slotdove ist ein kostenloses, privates Testprojekt und wird ohne Gewähr bereitgestellt.'

@@ -1,3 +1,4 @@
+import { overdueCustomers } from '@/lib/planning';
 import { exportRows } from '@/lib/export-data';
 import { sendEmail, invitationEmail } from '@/lib/email';
 import { z } from 'zod';
@@ -457,6 +458,32 @@ export async function GET(request: Request, context: Context) {
           who: r.user_id ? names.get(r.user_id) || 'Teammitglied' : r.action.startsWith('customer.') ? 'Kunde (online)' : 'System',
           detail: (r.details as Record<string, unknown>)?.booking_number || (r.details as Record<string, unknown>)?.customer || '',
         })),
+      });
+    }
+    if (resource === 'recall') {
+      // Regulars who are overdue by their own rhythm, from one year of visits.
+      const since = new Date(Date.now() - 365 * 86400000).toISOString();
+      const { data, error } = await db
+        .from('bookings')
+        .select('customer_id,customer_name,service_id,service_name,starts_at,status,is_sample')
+        .eq('business_id', id)
+        .in('status', ['pending', 'confirmed', 'completed'])
+        .gte('starts_at', since)
+        .order('starts_at', { ascending: false })
+        .limit(1000);
+      if (error) throw error;
+      const due = overdueCustomers((data || []).filter((b) => b.customer_id)).slice(0, 30);
+      const { data: people, error: pe } = due.length
+        ? await db.from('customers').select('id,name,email,phone,booking_blocked').eq('business_id', id).in('id', due.map((d) => d.customer_id))
+        : { data: [], error: null };
+      if (pe) throw pe;
+      const contact = new Map((people || []).map((c) => [c.id, c]));
+      return json({
+        data: due.flatMap((d) => {
+          const c = contact.get(d.customer_id);
+          if (!c || c.booking_blocked || (c.email || '').startsWith('deleted-')) return [];
+          return [{ ...d, name: c.name, email: c.email || '', phone: c.phone || '' }];
+        }),
       });
     }
     if (resource === 'analytics') {

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { fromZonedTime, formatInTimeZone } from 'date-fns-tz';
-import { CalendarOff, Copy, Plus, Trash2, Save, PartyPopper, Coffee, X, Users } from 'lucide-react';
+import { Copy, Plus, Trash2, Coffee, X } from 'lucide-react';
 import { useWorkspace } from './shell';
 import { useI18n } from '../providers';
 import { Button } from '../ui/button';
@@ -77,7 +77,7 @@ export function Availability() {
     try {
       const rules = order.flatMap((weekday) => week[weekday].map((p) => ({ weekday, ...p })));
       await api(`/api/businesses/${w.business.id}/week-plan-replace`, 'POST', { staff_ids: applyAll ? active.map((s) => s.id) : [staffId], rules });
-      toast.success(de ? 'Wochenplan gespeichert ✅' : 'Week plan saved ✅');
+      toast.success(de ? 'Wochenplan gespeichert' : 'Week plan saved');
       setDirty(false);
       router.refresh();
     } catch (e) {
@@ -104,19 +104,18 @@ export function Availability() {
         action={
           <>
             <Button variant="outline" onClick={() => setDialog('holidays')} disabled={!active.length} data-tour="holidays">
-              <PartyPopper size={15} /> {de ? 'Feiertage eintragen' : 'Add public holidays'}
+              {de ? 'Feiertage eintragen' : 'Add public holidays'}
             </Button>
             <Button variant="outline" onClick={() => setDialog('absence')} disabled={!active.length}>
-              <CalendarOff size={15} /> {de ? 'Abwesenheit' : 'Time off'}
+              {de ? 'Abwesenheit' : 'Time off'}
             </Button>
           </>
         }
       />
       {!active.length ? (
         <div className="panel panel-body empty-cta">
-          <Users size={28} />
           <h3>{de ? 'Noch niemand im Team' : 'No one in the team yet'}</h3>
-          <p>{de ? 'Arbeitszeiten gehören zu einer Person. Leg dich selbst als erstes Profil an – dauert eine Sekunde.' : 'Hours belong to a person. Add yourself as the first profile.'}</p>
+          <p>{de ? 'Arbeitszeiten gehören zu einer Person. Leg dich selbst als erstes Profil an.' : 'Hours belong to a person. Add yourself as the first profile.'}</p>
           <Button onClick={createMe}>
             <Plus size={15} /> {de ? 'Mich hinzufügen' : 'Add me'}
           </Button>
@@ -128,7 +127,6 @@ export function Availability() {
               <div className="row wrap">
                 {active.map((s) => (
                   <button key={s.id} className={`chip ${s.id === staffId ? 'on' : ''}`} onClick={() => (dirty && !confirm(de ? 'Ungespeicherte Änderungen verwerfen?' : 'Discard unsaved changes?') ? null : setStaffId(s.id))}>
-                    <span className="avatar xs">{s.name.slice(0, 1)}</span>
                     {s.name}
                   </button>
                 ))}
@@ -207,11 +205,11 @@ export function Availability() {
                   <label className="check-label">
                     <input type="checkbox" checked={applyAll} onChange={(e) => setApplyAll(e.target.checked)} />
                     {de ? 'Für das ganze Team übernehmen' : 'Apply to whole team'}
-                    <InfoTip text={de ? 'Alle aktiven Teammitglieder bekommen genau diesen Wochenplan.' : 'Every active team member gets exactly this week plan.'} visual="team" />
+                    <InfoTip text={de ? 'Alle aktiven Teammitglieder bekommen genau diesen Wochenplan.' : 'Every active team member gets exactly this week plan.'} />
                   </label>
                 )}
-                <Button onClick={save} disabled={busy || (!dirty && !applyAll)} className={dirty ? 'pulse' : ''}>
-                  {busy ? <span className="spinner" /> : <Save size={15} />}
+                <Button onClick={save} disabled={busy || (!dirty && !applyAll)} >
+                  {busy && <span className="spinner" />}
                   {dirty ? (de ? 'Wochenplan speichern' : 'Save week plan') : de ? 'Gespeichert' : 'Saved'}
                 </Button>
               </div>
@@ -220,7 +218,7 @@ export function Availability() {
           <div className="panel" style={{ alignSelf: 'start' }}>
             <div className="panel-head">
               <h2 className="panel-title">{de ? 'Geplante freie Tage' : 'Planned days off'}</h2>
-              <InfoTip visual="holiday" text={de ? 'In diesen Zeiträumen können Kunden nicht online buchen. Bestehende Termine bleiben erhalten.' : 'Customers cannot book online during these periods.'} />
+              <InfoTip text={de ? 'In diesen Zeiträumen können Kunden nicht online buchen. Bestehende Termine bleiben erhalten.' : 'Customers cannot book online during these periods.'} />
             </div>
             {blocks.length ? (
               <div className="panel-body stack">
@@ -229,7 +227,7 @@ export function Availability() {
                     <div>
                       <strong>{b.reason || (de ? 'Gesperrt' : 'Blocked')}</strong>
                       <small>
-                        {w.staff.find((s) => s.id === b.staff_id)?.name} · {formatInTimeZone(b.starts_at, w.business.timezone, 'dd.MM.yy HH:mm')} – {formatInTimeZone(b.ends_at, w.business.timezone, 'dd.MM.yy HH:mm')}
+                        {w.staff.find((s) => s.id === b.staff_id)?.name}, {formatInTimeZone(b.starts_at, w.business.timezone, 'dd.MM.yy HH:mm')} – {formatInTimeZone(b.ends_at, w.business.timezone, 'dd.MM.yy HH:mm')}
                       </small>
                     </div>
                     <Button
@@ -340,7 +338,7 @@ function HolidayDialog({ onClose }: { onClose: () => void }) {
             {de ? 'Abbrechen' : 'Cancel'}
           </Button>
           <Button onClick={save} disabled={busy || !picked.size}>
-            {busy ? <span className="spinner" /> : <PartyPopper size={15} />}
+            {busy && <span className="spinner" />}
             {de ? `${picked.size} Tage eintragen` : `Add ${picked.size} days`}
           </Button>
         </div>
@@ -436,7 +434,7 @@ function AbsenceDialog({ onClose, defaultStaff }: { onClose: () => void; default
             {de ? 'Abbrechen' : 'Cancel'}
           </Button>
           <Button onClick={save} disabled={busy}>
-            {busy ? <span className="spinner" /> : <CalendarOff size={15} />}
+            {busy && <span className="spinner" />}
             {de ? 'Eintragen' : 'Add'}
           </Button>
         </div>

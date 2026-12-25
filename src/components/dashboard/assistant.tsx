@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Send, Sparkles, X, CalendarPlus, GraduationCap } from 'lucide-react';
+import { Send, X, CalendarPlus, GraduationCap } from 'lucide-react';
 import { useI18n } from '../providers';
 import { useWorkspace, useWorkspaceUI } from './shell';
 import { answer, assistantExamples, type AssistantAnswer } from '@/lib/ai/assistant';
@@ -30,7 +30,7 @@ export function Rich({ text }: { text: string }) {
 
 type Line = { role: 'me' | 'ai'; text: string; result?: AssistantAnswer; smart?: boolean };
 /** Slide-over assistant. Runs entirely in the browser on the loaded workspace. */
-export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AssistantPanel({ open, question, onClose }: { open: boolean; question?: string; onClose: () => void }) {
   const w = useWorkspace(),
     ui = useWorkspaceUI(),
     tutorial = useTutorial(),
@@ -72,18 +72,27 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
       setThinking(false);
     }
   }
+  const asked = useRef(false);
+  useEffect(() => {
+    if (question && !asked.current) {
+      asked.current = true;
+      void ask(question);
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // The question from the search field is asked once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   if (!open) return null;
   return (
     <div className="assistant-layer">
       <button className="assistant-scrim" aria-label={de ? 'Schließen' : 'Close'} onClick={onClose} />
-      <aside className="assistant" role="dialog" aria-label="Slotdove KI">
+      <aside className="assistant" role="dialog" aria-label={de ? 'Assistent' : 'Assistant'}>
         <header>
           <div className="row">
-            <span className="ai-orb">
-              <Sparkles size={16} />
-            </span>
             <div>
-              <strong>Slotdove KI</strong>
+              <strong>{de ? 'Assistent' : 'Assistant'}</strong>
               <small>{de ? 'Kennt deine Termine, Kunden und Zahlen. Ändert nichts ohne deine Bestätigung.' : 'Knows your appointments, customers and numbers. Changes nothing without your OK.'}</small>
             </div>
           </div>
@@ -94,7 +103,7 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
         <div className="assistant-body" ref={list}>
           {!lines.length && (
             <div className="assistant-empty">
-              <p>{de ? 'Stell mir echte Fragen – zu deinem Kalender, deinen Kunden, deinem Umsatz oder wie du etwas verbesserst. Oder diktier mir einen Termin.' : 'Ask real questions – about your calendar, customers, revenue or how to improve. Or dictate an appointment.'}</p>
+              <p>{de ? 'Frag nach deinem Kalender, deinen Kunden oder deinem Umsatz. Du kannst auch einen Termin als Satz schreiben.' : 'Ask about your calendar, customers or revenue. You can also write an appointment as a sentence.'}</p>
               <div className="row wrap">
                 {assistantExamples[locale].map((q) => (
                   <button className="chip" key={q} onClick={() => ask(q)}>
@@ -128,12 +137,12 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
                         tutorial.start(line.result!.tutorial!);
                       }}
                     >
-                      <GraduationCap size={13} /> {de ? 'Tutorial ansehen' : 'Watch tutorial'}
+                      <GraduationCap size={13} /> {de ? 'Anleitung öffnen' : 'Open guide'}
                     </button>
                   )}
                   {line.result.links?.filter((l) => /^\/(?!\/)[\w\-/?=&#.%]*$/.test(l.href)).map((l) => (
                     <Link key={l.href + l.label} className="chip" href={l.href} onClick={onClose}>
-                      {l.label} →
+                      {l.label}
                     </Link>
                   ))}
                 </div>
@@ -164,7 +173,7 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
         </form>
         <p className="ai-disclosure">
           {de
-            ? 'Du sprichst mit einem KI-System. Antworten können Fehler enthalten – bitte wichtige Angaben prüfen. Keine Gesundheitsdaten eingeben.'
+            ? 'Du sprichst mit einem KI-System. Antworten können Fehler enthalten. Prüfe wichtige Angaben. Keine Gesundheitsdaten eingeben.'
             : 'You are talking to an AI system. Answers may contain mistakes – please verify. Do not enter health data.'}{' '}
           <a href="/datenschutz#ki" target="_blank">
             {de ? 'Mehr' : 'More'}

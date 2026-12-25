@@ -605,7 +605,7 @@ export async function POST(request: Request) {
         if (!emailConfigured()) throw new HttpError(400, 'EMAIL_NOT_CONFIGURED');
         try {
           const r = await sendEmail({
-            ...noticeEmail({ locale: 'de', title: 'Slotdove Test-E-Mail ✅', lines: ['Wenn du diese E-Mail liest, funktioniert der Versand über Resend.', `Absender: ${normalizeFrom(process.env.EMAIL_FROM)}`] }),
+            ...noticeEmail({ locale: 'de', title: 'Slotdove Test-E-Mail', lines: ['Wenn du diese E-Mail liest, funktioniert der Versand über Resend.', `Absender: ${normalizeFrom(process.env.EMAIL_FROM)}`] }),
             to,
             idempotencyKey: `test-${Date.now()}`,
           });

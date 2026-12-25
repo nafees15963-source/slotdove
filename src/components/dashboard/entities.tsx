@@ -2,11 +2,9 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Clock3,
   Search,
   Download,
-  MoreHorizontal,
-  ArrowUpRight,
+  Pencil,
   UserPlus,
   Trash2,
   KeyRound,
@@ -17,6 +15,7 @@ import { useWorkspace } from './shell';
 import { useI18n } from '../providers';
 import { Heading, AddButton, Empty } from './common';
 import { TeamAccess } from './team-access';
+import { RecallList } from './recall';
 import { ServiceImage, StaffAccountDialog, ReportDialog } from './trust-dialogs';
 import { EntityForm } from './forms';
 import { Button } from '../ui/button';
@@ -28,6 +27,7 @@ export function Entities({ kind }: { kind: 'services' | 'customers' | 'staff' })
   const w = useWorkspace(),
     { t, locale } = useI18n(),
     router = useRouter();
+  const de = locale === 'de';
   const [search, setSearch] = useState(''),
     [edit, setEdit] = useState<Service | Customer | Staff | undefined>(),
     [open, setOpen] = useState(false),
@@ -112,12 +112,16 @@ export function Entities({ kind }: { kind: 'services' | 'customers' | 'staff' })
         title={t[kind]}
         description={
           kind === 'services'
-            ? t.noServices
+            ? de
+              ? 'Was du anbietest, wie lange es dauert und was es kostet.'
+              : 'What you offer, how long it takes and what it costs.'
             : kind === 'staff'
-              ? t.noStaff
-              : locale === 'de'
-                ? 'Deine Kunden. Persönlich im Blick.'
-                : 'Your customers. A more personal perspective.'
+              ? de
+                ? 'Alle, die Termine übernehmen. Ein eigener Zugang ist freiwillig.'
+                : 'Everyone who takes appointments. Their own login is optional.'
+              : de
+                ? 'Wer bucht, steht automatisch hier.'
+                : 'Everyone who books appears here automatically.'
         }
         action={
           <>
@@ -167,10 +171,9 @@ export function Entities({ kind }: { kind: 'services' | 'customers' | 'staff' })
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <small>
-          {filtered.length} {t[kind]}
-        </small>
+        <small>{kind === 'customers' && !search && w.stats?.customers > filtered.length ? w.stats.customers : filtered.length} {t[kind]}</small>
       </div>
+      {kind === 'customers' && !search && w.role !== 'staff' && <RecallList />}
       {!filtered.length ? (
         <div className="panel">
           <Empty
@@ -179,110 +182,80 @@ export function Entities({ kind }: { kind: 'services' | 'customers' | 'staff' })
           />
         </div>
       ) : kind === 'services' ? (
-        <div className="grid-3">
-          {(filtered as Service[]).map((s) => (
-            <div className="panel service-card" key={s.id}>
-              <div className="spread">
+        <ul className="panel items">
+          {(filtered as Service[]).map((s) => {
+            const who = w.assignments.filter((a) => a.service_id === s.id).map((a) => w.staff.find((x) => x.id === a.staff_id)?.name).filter(Boolean);
+            return (
+              <li key={s.id} className={s.active ? '' : 'off'}>
                 <ServiceImage service={s} />
-                <span className={`badge ${s.active ? 'badge-green' : ''}`}>
-                  {s.active ? t.active : t.archive}
-                </span>
-              </div>
-              <h3>{s.name}</h3>
-              <p>{s.description}</p>
-              <div className="service-meta">
-                <span>
-                  <Clock3 size={13} />
+                <button className="item-main" onClick={() => onEdit(s)}>
+                  <strong>{s.name}</strong>
+                  <small>{s.description || (who.length ? who.join(', ') : de ? 'Macht jeder im Team' : 'Anyone on the team')}</small>
+                </button>
+                {!s.active && <span className="badge">{t.archive}</span>}
+                <span className="item-num">
                   {s.duration_minutes} {t.minutes}
                 </span>
-                <strong>{money(s.price_cents, w.business.currency, locale)}</strong>
-              </div>
-              <div className="service-footer">
-                <Button size="sm" variant="ghost" onClick={() => setAssign(s)}>
-                  {t.assign}
-                  <ArrowUpRight size={11} />
-                </Button>
-                <div className="row">
-                  <Button size="sm" variant="outline" onClick={() => onEdit(s)}>
-                    {t.edit}
+                <strong className="item-num">{money(s.price_cents, w.business.currency, locale)}</strong>
+                <span className="item-actions">
+                  <Button size="sm" variant="ghost" onClick={() => setAssign(s)}>
+                    {t.assign}
                   </Button>
-                  {
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => remove(s.id)}
-                      aria-label={t.delete}
-                    >
-                      <Trash2 size={13} />
-                    </Button>
-                  }
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+                  <Button size="icon" variant="ghost" onClick={() => onEdit(s)} aria-label={`${t.edit}: ${s.name}`} title={t.edit}>
+                    <Pencil size={16} />
+                  </Button>
+                  <Button size="icon" variant="ghost" onClick={() => remove(s.id)} aria-label={`${t.delete}: ${s.name}`} title={t.delete}>
+                    <Trash2 size={16} />
+                  </Button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       ) : kind === 'staff' ? (
-        <div className="grid-3">
-          {(filtered as Staff[]).map((s) => (
-            <div className="panel panel-body" key={s.id}>
-              <div className="spread">
-                <span className="avatar" style={{ width: 50, height: 50, fontSize: 17 }}>
-                  {s.name.slice(0, 2).toUpperCase()}
+        <ul className="panel items">
+          {(filtered as Staff[]).map((s) => {
+            const days = [...new Set(w.availability.filter((a) => a.staff_id === s.id).map((a) => a.weekday))].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+            return (
+              <li key={s.id} className={s.active ? '' : 'off'}>
+                <span className="avatar">{s.name.slice(0, 2).toUpperCase()}</span>
+                <button className="item-main" onClick={() => onEdit(s)}>
+                  <strong>{s.name}</strong>
+                  <small>
+                    {days.length ? days.map((d) => new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(new Date(2026, 10, 1 + d))).join(', ') : de ? 'Noch keine Arbeitszeiten' : 'No working hours yet'}
+                    {s.user_id ? (de ? '. Hat einen eigenen Zugang' : '. Has their own login') : ''}
+                  </small>
+                </button>
+                {!s.active && <span className="badge">{t.archive}</span>}
+                <span className="item-actions">
+                  {!s.user_id && s.active && w.role === 'owner' && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setInviteStaff(s.id);
+                        setInvite(true);
+                      }}
+                    >
+                      {t.invitation}
+                    </Button>
+                  )}
+                  {!s.user_id && s.active && ['owner', 'admin'].includes(w.role) && (
+                    <Button variant="ghost" size="sm" onClick={() => setAccount({ staffId: s.id })}>
+                      {de ? 'Zugang' : 'Login'}
+                    </Button>
+                  )}
+                  <Button variant="ghost" size="icon" onClick={() => onEdit(s)} aria-label={`${t.edit}: ${s.name}`} title={t.edit}>
+                    <Pencil size={16} />
+                  </Button>
+                  <Button variant="ghost" size="icon" onClick={() => remove(s.id)} aria-label={`${t.delete}: ${s.name}`} title={t.delete}>
+                    <Trash2 size={16} />
+                  </Button>
                 </span>
-                <span className={`badge ${s.active ? 'badge-green' : ''}`}>
-                  {s.active ? t.active : t.archive}
-                </span>
-              </div>
-              <h3 style={{ margin: '22px 0 7px' }}>{s.name}</h3>
-              <p className="muted">
-                {s.user_id
-                  ? locale === 'de'
-                    ? 'Mit Benutzerkonto verbunden'
-                    : 'Connected to an account'
-                  : locale === 'de'
-                    ? 'Mitarbeiterprofil · noch kein Login verbunden'
-                    : 'Staff profile · no account connected yet'}
-              </p>
-              <p style={{ fontSize: 11 }}>
-                {w.assignments.filter((a) => a.staff_id === s.id).length} {t.services} ·{' '}
-                {w.availability.filter((a) => a.staff_id === s.id).length} {t.businessHours}
-              </p>
-              <div className="service-footer" style={{ marginTop: 22 }}>
-                <Button variant="outline" size="sm" onClick={() => onEdit(s)}>
-                  {t.edit}
-                </Button>
-                {!s.user_id && s.active && w.role === 'owner' && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setInviteStaff(s.id);
-                      setInvite(true);
-                    }}
-                  >
-                    {t.invitation}
-                  </Button>
-                )}
-                {!s.user_id && s.active && ['owner', 'admin'].includes(w.role) && (
-                  <Button variant="outline" size="sm" onClick={() => setAccount({ staffId: s.id })}>
-                    <KeyRound size={13} />
-                    {locale === 'de' ? 'Zugang' : 'Login'}
-                  </Button>
-                )}
-                {
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => remove(s.id)}
-                    aria-label={t.delete}
-                  >
-                    <Trash2 size={14} />
-                  </Button>
-                }
-              </div>
-            </div>
-          ))}
-        </div>
+              </li>
+            );
+          })}
+        </ul>
       ) : (
         <div className="panel table-wrap">
           <table>
@@ -310,7 +283,6 @@ export function Entities({ kind }: { kind: 'services' | 'customers' | 'staff' })
                   <td>
                     <Button variant="ghost" size="sm" onClick={() => setHistory(c)}>
                       {t.view}
-                      <ArrowUpRight size={12} />
                     </Button>
                   </td>
                   <td>
@@ -321,7 +293,7 @@ export function Entities({ kind }: { kind: 'services' | 'customers' | 'staff' })
                         onClick={() => onEdit(c)}
                         aria-label={t.edit}
                       >
-                        <MoreHorizontal size={16} />
+                        <Pencil size={16} />
                       </Button>
                       <Button
                         variant="ghost"
@@ -330,7 +302,7 @@ export function Entities({ kind }: { kind: 'services' | 'customers' | 'staff' })
                         aria-label={locale === 'de' ? 'Kunde melden' : 'Report customer'}
                         title={locale === 'de' ? 'Kunde melden / sperren' : 'Report / block customer'}
                       >
-                        <Flag size={13} />
+                        <Flag size={16} />
                       </Button>
                       <Button
                         variant="ghost"
@@ -338,7 +310,7 @@ export function Entities({ kind }: { kind: 'services' | 'customers' | 'staff' })
                         onClick={() => remove(c.id)}
                         aria-label={t.delete}
                       >
-                        <Trash2 size={13} />
+                        <Trash2 size={16} />
                       </Button>
                     </div>
                   </td>
@@ -389,9 +361,9 @@ export function Entities({ kind }: { kind: 'services' | 'customers' | 'staff' })
       <Dialog open={!!assign} onOpenChange={(v) => !v && setAssign(null)} title={t.assign}>
         {assign && (
           <div className="stack">
-            <p className="notice" style={{ fontSize: 12 }}>
+            <p className="notice">
               {locale === 'de'
-                ? 'Optional: Ohne Zuteilung ist die Leistung trotzdem buchbar – dann übernimmt jeder freie Mitarbeiter. Hakst du jemanden an, bekommen nur die Angehakten Online-Buchungen. Termine kannst du jederzeit umverteilen.'
+                ? 'Optional: Ohne Zuteilung ist die Leistung trotzdem buchbar, dann übernimmt jeder freie Mitarbeiter. Hakst du jemanden an, bekommen nur die Angehakten Online-Buchungen. Termine kannst du jederzeit umverteilen.'
                 : 'Optional: without assignment the service is still bookable by any free team member. Ticking people limits online bookings to them.'}
             </p>
             {w.staff
@@ -521,7 +493,7 @@ export function Entities({ kind }: { kind: 'services' | 'customers' | 'staff' })
                 <div key={b.id} className="notice">
                   <strong>{b.service_name}</strong>
                   <p>
-                    {dateLabel(b.starts_at, w.business.timezone, locale)} · {t[b.status]}
+                    {dateLabel(b.starts_at, w.business.timezone, locale)}, {t[b.status]}
                   </p>
                 </div>
               ))}

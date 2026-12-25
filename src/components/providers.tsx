@@ -27,7 +27,7 @@ export function Providers({
       <ThemeProvider nonce={nonce} attribute="class" defaultTheme="light" enableSystem>
         <>
           {children}
-          <Toaster richColors position="bottom-right" />
+          <Toaster position="bottom-right" mobileOffset={{ bottom: 80 }} />
         </>
       </ThemeProvider>
     </LocaleContext.Provider>

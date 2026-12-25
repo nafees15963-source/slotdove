@@ -1,12 +1,10 @@
 import { z } from 'zod';
 import { createHmac } from 'node:crypto';
-import { after } from 'next/server';
 import { isBlocked } from '@/lib/trust';
 import { mailPreRegistration } from '@/lib/mailer';
 import { body, failure, HttpError, json, rateLimit, sameOrigin } from '@/lib/http';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { email, line, phone, text } from '@/lib/sanitize';
-import { emailConfigured, noticeEmail, sendEmail } from '@/lib/email';
 import { logActivity } from '@/lib/activity';
 import { industryIds } from '@/lib/industries';
 const schema = z.object({

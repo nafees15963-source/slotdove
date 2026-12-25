@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { Flag, LifeBuoy, MessageCircle, Send, ShieldAlert, Sparkles, Users, UserRound } from 'lucide-react';
+import { Flag, LifeBuoy, Send, Users, UserRound, Wand2 } from 'lucide-react';
 import { useWorkspace, useWorkspaceUI } from './shell';
 import { useI18n } from '../providers';
 import { api, friendlyError } from '@/lib/api-client';
@@ -89,7 +89,7 @@ export function Chat() {
     if (reason === null) return;
     try {
       await api('/api/chat', 'POST', { business: w.business.id, action: 'report', message: m.id, reason });
-      toast.success(de ? 'Danke! Unser Team prüft die Nachricht.' : 'Thanks! Our team will review it.');
+      toast.success(de ? 'Danke, unser Team prüft die Nachricht.' : 'Thanks, our team will review it.');
     } catch (err) {
       toast.error(friendlyError(err, locale));
     }
@@ -137,8 +137,7 @@ export function Chat() {
             <div className="chat-messages" ref={list}>
               {!messages.length && (
                 <div className="chat-empty">
-                  <MessageCircle size={28} />
-                  <p>{conv?.kind === 'support' ? (de ? 'Schreib uns – wir helfen gern.' : 'Write to us – we are happy to help.') : de ? 'Noch keine Nachrichten.' : 'No messages yet.'}</p>
+                  <p>{conv?.kind === 'support' ? (de ? 'Schreib uns, wir helfen gern.' : 'Write to us, we are happy to help.') : de ? 'Noch keine Nachrichten.' : 'No messages yet.'}</p>
                 </div>
               )}
               {messages.map((m) => {
@@ -147,7 +146,7 @@ export function Chat() {
                   <div key={m.id} className={`bubble-row ${m.sender_kind} ${own ? 'own' : ''}`}>
                     <div className="bubble">
                       <div className="bubble-meta">
-                        <strong>{m.sender_kind === 'admin' ? '🛡️ ' : ''}{m.sender_name || (de ? 'Kunde' : 'Customer')}</strong>
+                        <strong>{m.sender_name || (de ? 'Kunde' : 'Customer')}</strong>
                         <time>{fmt(m.created_at)}</time>
                       </div>
                       {m.hidden ? <em className="muted">{de ? 'Nachricht wurde von der Moderation ausgeblendet.' : 'Message hidden by moderation.'}</em> : <p>{m.body}</p>}
@@ -164,7 +163,7 @@ export function Chat() {
             <form className="chat-input" onSubmit={send}>
               {check?.flagged && (
                 <div className="chat-warn">
-                  <ShieldAlert size={14} /> {de ? 'Diese Nachricht könnte als unangemessen markiert werden.' : 'This message may be flagged as inappropriate.'}
+                  {de ? 'Diese Nachricht könnte als unangemessen markiert werden.' : 'This message may be flagged as inappropriate.'}
                 </div>
               )}
               <textarea
@@ -182,8 +181,8 @@ export function Chat() {
                 aria-label={de ? 'Nachricht' : 'Message'}
               />
               {w.features.includes('assistant') && (
-                <button type="button" className="btn btn-ai btn-icon" onClick={draft} disabled={drafting || !current} title={de ? 'Antwort mit KI vorschlagen' : 'Draft reply with AI'} aria-label={de ? 'Antwort mit KI vorschlagen' : 'Draft reply with AI'}>
-                  {drafting ? <span className="spinner" /> : <Sparkles size={16} />}
+                <button type="button" className="btn btn-outline btn-icon" onClick={draft} disabled={drafting || !current} title={de ? 'Antwort mit KI vorschlagen' : 'Draft reply with AI'} aria-label={de ? 'Antwort mit KI vorschlagen' : 'Draft reply with AI'}>
+                  {drafting ? <span className="spinner" /> : <Wand2 size={17} />}
                 </button>
               )}
               <button className="btn btn-primary btn-icon" disabled={sending || !text.trim() || !current} aria-label={de ? 'Senden' : 'Send'}>

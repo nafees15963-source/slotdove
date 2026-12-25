@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { ArrowLeft, LifeBuoy, Plus, Send, ShieldAlert, Sparkles, Lock } from 'lucide-react';
+import { ArrowLeft, Plus, Send } from 'lucide-react';
 import { useWorkspace } from './shell';
 import { useI18n } from '../providers';
 import { Heading } from './common';
@@ -21,14 +21,14 @@ export const statusLabel: Record<TicketStatus, [string, string, string]> = {
   resolved: ['Gelöst', 'Resolved', 'badge-green'],
   closed: ['Geschlossen', 'Closed', ''],
 };
-export const categories: Record<string, [string, string, string]> = {
-  question: ['Frage', 'Question', '💬'],
-  bug: ['Fehler / Problem', 'Bug / problem', '🐞'],
-  billing: ['Tarif & Rechnung', 'Plan & billing', '💳'],
-  account: ['Konto & Zugang', 'Account & access', '🔑'],
-  security: ['Sicherheit / Missbrauch', 'Security / abuse', '🛡️'],
-  feature: ['Wunsch / Idee', 'Wish / idea', '💡'],
-  other: ['Sonstiges', 'Other', '📎'],
+export const categories: Record<string, [string, string]> = {
+  question: ['Frage', 'Question'],
+  bug: ['Fehler / Problem', 'Bug / problem'],
+  billing: ['Tarif & Rechnung', 'Plan & billing'],
+  account: ['Konto & Zugang', 'Account & access'],
+  security: ['Sicherheit / Missbrauch', 'Security / abuse'],
+  feature: ['Wunsch / Idee', 'Wish / idea'],
+  other: ['Sonstiges', 'Other'],
 };
 export const priorities: Record<string, [string, string]> = {
   low: ['Niedrig', 'Low'],
@@ -63,8 +63,7 @@ export function SupportDesk() {
           {tickets === null && <div className="panel-body muted">{de ? 'Wird geladen …' : 'Loading …'}</div>}
           {tickets?.length === 0 && (
             <div className="panel-body empty-cta">
-              <LifeBuoy size={28} />
-              <p>{de ? 'Noch keine Anfragen. Wir helfen dir gern!' : 'No requests yet. We are happy to help!'}</p>
+              <p>{de ? 'Noch keine Anfragen.' : 'No requests yet.'}</p>
             </div>
           )}
           {tickets?.map((t) => (
@@ -74,7 +73,7 @@ export function SupportDesk() {
                 <span className={`badge ${statusLabel[t.status][2]}`}>{statusLabel[t.status][de ? 0 : 1]}</span>
               </div>
               <strong>
-                {categories[t.category]?.[2]} {t.subject}
+                {t.subject}
               </strong>
               <small className="muted">{fmt(t.updated_at, locale)}</small>
             </button>
@@ -93,9 +92,8 @@ export function SupportDesk() {
             <TicketThread id={open} onChange={load} onBack={() => setOpen(null)} />
           ) : (
             <div className="panel-body empty-cta">
-              <LifeBuoy size={30} />
               <h3>{de ? 'Wie können wir helfen?' : 'How can we help?'}</h3>
-              <p className="muted">{de ? 'Wähle links eine Anfrage oder starte eine neue. Viele Fragen beantwortet auch die KI sofort.' : 'Pick a request or start a new one. The AI answers many questions instantly.'}</p>
+              <p className="muted">{de ? 'Beschreib kurz, was nicht klappt. Auf viele Fragen erscheint schon beim Tippen eine Antwort.' : 'Describe briefly what is wrong. Many answers appear while you type.'}</p>
               <Button onClick={() => setOpen('new')}>
                 <Plus size={15} /> {de ? 'Neue Anfrage' : 'New request'}
               </Button>
@@ -138,14 +136,14 @@ function NewTicket({ onDone, onCancel }: { onDone: (id: string) => void; onCance
         <div className="row wrap">
           {Object.entries(categories).map(([k, v]) => (
             <button type="button" key={k} className={`chip ${category === k ? 'on' : ''}`} onClick={() => setCategory(k)}>
-              {v[2]} {v[de ? 0 : 1]}
+              {v[de ? 0 : 1]}
             </button>
           ))}
         </div>
       </div>
       {category === 'security' && (
         <div className="notice notice-warn">
-          <ShieldAlert size={15} /> {de ? 'Sicherheitsmeldungen werden automatisch als dringend behandelt.' : 'Security reports are handled as urgent automatically.'}
+          {de ? 'Sicherheitsmeldungen werden automatisch als dringend behandelt.' : 'Security reports are handled as urgent automatically.'}
         </div>
       )}
       <div className="field">
@@ -155,14 +153,14 @@ function NewTicket({ onDone, onCancel }: { onDone: (id: string) => void; onCance
       {hints.length > 0 && (
         <div className="ai-hints">
           <strong>
-            <Sparkles size={14} /> {de ? 'Vielleicht hilft das sofort:' : 'This might help right away:'}
+            {de ? 'Vielleicht hilft das sofort:' : 'This might help right away:'}
           </strong>
           {hints.map((h) => (
             <div key={h.item.q[0]} className="ai-hint">
               <span>{h.item.a[de ? 0 : 1]}</span>
               {h.item.href && (
-                <Link href={h.item.href} className="purple">
-                  {de ? 'Öffnen' : 'Open'} →
+                <Link href={h.item.href} className="link">
+                  {de ? 'Öffnen' : 'Open'}
                 </Link>
               )}
             </div>
@@ -188,7 +186,7 @@ function NewTicket({ onDone, onCancel }: { onDone: (id: string) => void; onCance
           {de ? 'Abbrechen' : 'Cancel'}
         </Button>
         <Button disabled={busy || subject.trim().length < 3 || !text.trim()}>
-          {busy ? <span className="spinner" /> : <Send size={15} />} {de ? 'Absenden' : 'Send'}
+          {busy && <span className="spinner" />} {de ? 'Absenden' : 'Send'}
         </Button>
       </div>
     </form>
@@ -235,7 +233,7 @@ function TicketThread({ id, onChange, onBack }: { id: string; onChange: () => vo
             <code className="case-no">{t.case_number}</code>
             <span className={`badge ${statusLabel[t.status][2]}`}>{statusLabel[t.status][de ? 0 : 1]}</span>
             <span className="badge">
-              {categories[t.category]?.[2]} {categories[t.category]?.[de ? 0 : 1]}
+              {categories[t.category]?.[de ? 0 : 1]}
             </span>
           </div>
           <h3>{t.subject}</h3>
@@ -246,7 +244,7 @@ function TicketThread({ id, onChange, onBack }: { id: string; onChange: () => vo
           </Button>
         ) : (
           <Button variant="outline" size="sm" disabled={busy} onClick={() => send('close')}>
-            {de ? 'Erledigt – schließen' : 'Done – close'}
+            {de ? 'Als erledigt schließen' : 'Close as done'}
           </Button>
         )}
       </header>
@@ -254,13 +252,13 @@ function TicketThread({ id, onChange, onBack }: { id: string; onChange: () => vo
         {data.messages.map((m) =>
           m.author_kind === 'system' ? (
             <div key={m.id} className="system-line">
-              {m.body} · {fmt(m.created_at, locale)}
+              {m.body}, {fmt(m.created_at, locale)}
             </div>
           ) : (
             <div key={m.id} className={`bubble-row ${m.author_kind === 'user' ? 'own' : 'admin'}`}>
               <div className="bubble">
                 <div className="bubble-meta">
-                  <strong>{m.author_kind === 'admin' ? '🛡️ Slotdove Support' : m.author_name}</strong>
+                  <strong>{m.author_kind === 'admin' ? 'Slotdove Support' : m.author_name}</strong>
                   <time>{fmt(m.created_at, locale)}</time>
                 </div>
                 <p>{m.body}</p>
@@ -282,7 +280,7 @@ function TicketThread({ id, onChange, onBack }: { id: string; onChange: () => vo
         </button>
       </form>
       <p className="support-privacy">
-        <Lock size={12} /> {de ? 'Nur du, dein Team und das Slotdove-Team sehen diese Anfrage.' : 'Only you, your team and the Slotdove team can see this request.'}
+        {de ? 'Nur du, dein Team und das Slotdove-Team sehen diese Anfrage.' : 'Only you, your team and the Slotdove team can see this request.'}
       </p>
     </div>
   );

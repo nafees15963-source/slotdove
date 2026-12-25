@@ -73,54 +73,60 @@ export async function GET(request: Request, context: { params: Promise<{ slug: s
     const staffIds = pool
       .filter((s) => !requested || s === requested)
       .sort();
-    const slots: { start: string; staff_id: string }[] = [];
-    const lo = new Date(Date.parse(date) - 86400000).toISOString(),
-      hi = new Date(Date.parse(date) + 2 * 86400000).toISOString();
-    for (const sid of staffIds) {
-      const [
-        { data: hours, error: he },
-        { data: bookings, error: be },
-        { data: blocks, error: ble },
-      ] = await Promise.all([
-        db
-          .from('availability_rules')
-          .select('starts,ends')
-          .eq('staff_id', sid)
-          .eq('weekday', new Date(date + 'T12:00:00Z').getUTCDay()),
-        db
-          .from('bookings')
-          .select('occupied_start,occupied_end')
-          .eq('staff_id', sid)
-          .neq('status', 'cancelled')
-          .lt('occupied_start', hi)
-          .gt('occupied_end', lo),
-        db
-          .from('blocked_times')
-          .select('starts_at,ends_at')
-          .eq('staff_id', sid)
-          .lt('starts_at', hi)
-          .gt('ends_at', lo),
-      ]);
-      if (he || be || ble) throw he || be || ble;
-      const times = availableSlots({
-        date,
-        timezone: b.timezone,
-        hours: hours || [],
-        busy: [
-          ...(bookings || []).map((x) => ({ start: x.occupied_start, end: x.occupied_end })),
-          ...(blocks || []).map((x) => ({ start: x.starts_at, end: x.ends_at })),
-        ],
-        duration: s.duration_minutes,
-        bufferBefore: s.buffer_before,
-        bufferAfter: s.buffer_after,
-        interval: b.slot_interval,
-        minNotice: b.min_notice_minutes,
-        maxAdvance: b.max_advance_days,
-      });
-      for (const start of times)
-        if (!slots.some((x) => x.start === start)) slots.push({ start, staff_id: sid });
+    const dayMs = 86400000;
+    const next = url.searchParams.get('next') === '1';
+    const horizon = next ? Math.min(28, b.max_advance_days) : 0;
+    if (next) await rateLimit(request, `availability-next:${slug}`, 30);
+    const lo = new Date(Date.parse(date) - dayMs).toISOString(),
+      hi = new Date(Date.parse(date) + (horizon + 2) * dayMs).toISOString();
+    if (!staffIds.length) return json({ slots: [] });
+    const [
+      { data: hours, error: he },
+      { data: bookings, error: be },
+      { data: blocks, error: ble },
+    ] = await Promise.all([
+      db.from('availability_rules').select('staff_id,weekday,starts,ends').in('staff_id', staffIds).limit(1000),
+      db.from('bookings').select('staff_id,occupied_start,occupied_end').in('staff_id', staffIds).neq('status', 'cancelled').lt('occupied_start', hi).gt('occupied_end', lo).limit(1000),
+      db.from('blocked_times').select('staff_id,starts_at,ends_at').in('staff_id', staffIds).lt('starts_at', hi).gt('ends_at', lo).limit(1000),
+    ]);
+    if (he || be || ble) throw he || be || ble;
+    // A truncated list could offer a taken time. The database still refuses double bookings.
+    if ((bookings?.length || 0) >= 1000 && next) return json({ next: null });
+    const slotsOn = (day: string) => {
+      const weekday = new Date(day + 'T12:00:00Z').getUTCDay();
+      const slots: { start: string; staff_id: string }[] = [];
+      for (const sid of staffIds) {
+        const open = (hours || []).filter((h) => h.staff_id === sid && h.weekday === weekday);
+        if (!open.length) continue;
+        const times = availableSlots({
+          date: day,
+          timezone: b.timezone,
+          hours: open,
+          busy: [
+            ...(bookings || []).filter((x) => x.staff_id === sid).map((x) => ({ start: x.occupied_start, end: x.occupied_end })),
+            ...(blocks || []).filter((x) => x.staff_id === sid).map((x) => ({ start: x.starts_at, end: x.ends_at })),
+          ],
+          duration: s.duration_minutes,
+          bufferBefore: s.buffer_before,
+          bufferAfter: s.buffer_after,
+          interval: b.slot_interval,
+          minNotice: b.min_notice_minutes,
+          maxAdvance: b.max_advance_days,
+        });
+        const seen = new Set(slots.map((x) => x.start));
+        for (const start of times) if (!seen.has(start)) slots.push({ start, staff_id: sid });
+      }
+      return slots.sort((a, b) => a.start.localeCompare(b.start));
+    };
+    if (!next) return json({ slots: slotsOn(date) });
+    // First day with a free time after the given one. Bounded, because it is public and costs CPU.
+    const stop = Date.now() + 1500;
+    for (let n = 1; n <= horizon && Date.now() < stop; n++) {
+      const day = new Date(Date.parse(date + 'T12:00:00Z') + n * dayMs).toISOString().slice(0, 10);
+      const slots = slotsOn(day);
+      if (slots.length) return json({ next: { date: day, start: slots[0].start } });
     }
-    return json({ slots: slots.sort((a, b) => a.start.localeCompare(b.start)) });
+    return json({ next: null });
   } catch (e) {
     return failure(e);
   }

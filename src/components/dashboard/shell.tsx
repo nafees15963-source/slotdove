@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import {
@@ -16,20 +16,18 @@ import {
   Plug,
   Settings2,
   CreditCard,
-  ChevronRight,
   ChevronsUpDown,
   Menu,
   LogOut,
   ShieldCheck,
   MessageCircle,
-  Sparkles,
   CircleHelp,
   Plus,
   LifeBuoy,
   Lightbulb,
+  Search,
   X,
   Megaphone,
-  FlaskConical,
 } from 'lucide-react';
 import { Brand } from '../brand';
 import { Preferences } from '../preferences';
@@ -41,6 +39,7 @@ import { NavigationFeedback } from '../navigation-feedback';
 import { TutorialProvider, useTutorial } from '../tutorial';
 import { BookingDialog, type BookingPrefill } from './booking-dialog';
 import { AssistantPanel } from './assistant';
+import { CommandPalette } from './command';
 
 const WorkspaceContext = createContext<Workspace | null>(null);
 export function useWorkspace() {
@@ -48,8 +47,8 @@ export function useWorkspace() {
   if (!w) throw new Error('Workspace missing');
   return w;
 }
-type UI = { openBooking: (prefill?: BookingPrefill) => void; openAssistant: () => void; userId: string };
-const UIContext = createContext<UI>({ openBooking: () => {}, openAssistant: () => {}, userId: '' });
+type UI = { openBooking: (prefill?: BookingPrefill) => void; openAssistant: (question?: string) => void; openCommand: () => void; userId: string };
+const UIContext = createContext<UI>({ openBooking: () => {}, openAssistant: () => {}, openCommand: () => {}, userId: '' });
 export const useWorkspaceUI = () => useContext(UIContext);
 
 const labels: Record<string, [string, string]> = {
@@ -88,10 +87,10 @@ export const sections = [
   ['support', LifeBuoy],
   ['wishes', Lightbulb],
 ] as const;
-const groups: { title: [string, string]; keys: string[] }[] = [
-  { title: ['Täglich', 'Daily'], keys: ['overview', 'calendar', 'customers', 'chat'] },
-  { title: ['Einrichten', 'Set up'], keys: ['services', 'staff', 'availability', 'booking'] },
-  { title: ['Mehr', 'More'], keys: ['analytics', 'settings', 'wishes', 'support'] },
+const groups: { title?: [string, string]; keys: string[] }[] = [
+  { keys: ['overview', 'calendar', 'customers', 'chat'] },
+  { title: ['Dein Angebot', 'What you offer'], keys: ['services', 'staff', 'availability', 'booking'] },
+  { title: ['Betrieb', 'Business'], keys: ['analytics', 'settings', 'wishes', 'support'] },
 ];
 export const staffSections = ['overview', 'calendar', 'appointments', 'chat', 'support', 'wishes'];
 export function sectionLabel(key: string, locale: string) {
@@ -109,7 +108,7 @@ export function DashboardShell(props: {
   const section = usePathname().split('/')[2] || 'overview';
   return (
     <WorkspaceContext.Provider value={props.workspace}>
-      <TutorialProvider page={section} disabled={props.tutorialsOff}>
+      <TutorialProvider page={section}>
         <ShellInner {...props} section={section} />
       </TutorialProvider>
     </WorkspaceContext.Provider>
@@ -136,9 +135,13 @@ function ShellInner({
   const de = locale === 'de';
   const [open, setOpen] = useState(false);
   const [booking, setBooking] = useState<{ prefill?: BookingPrefill } | null>(null);
-  const [assistant, setAssistant] = useState(false);
+  const [assistant, setAssistant] = useState<{ question?: string } | null>(null);
+  const [command, setCommand] = useState(false);
+  const [mac, setMac] = useState(false);
   const [dismissed, setDismissed] = useState<string[]>([]);
+  const canManage = workspace.role !== 'staff';
   useEffect(() => {
+    setMac(/Mac|iPhone|iPad/.test(navigator.platform));
     try {
       setDismissed(JSON.parse(localStorage.getItem('slotdove-dismissed') || '[]'));
     } catch {
@@ -147,16 +150,18 @@ function ShellInner({
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement | null)?.closest?.('input,textarea,select,[contenteditable],[role=dialog]');
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setAssistant(true);
+        setCommand(true);
+      } else if (e.key.toLowerCase() === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey && !typing && canManage) {
+        e.preventDefault();
+        setBooking({});
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
-  const title = sectionLabel(section, locale);
-  const canManage = workspace.role !== 'staff';
+  }, [canManage]);
   async function logout() {
     try {
       await api('/api/auth', 'POST', { action: 'logout' });
@@ -167,140 +172,142 @@ function ShellInner({
     }
   }
   const announcements = workspace.announcements.filter((a) => !dismissed.includes(a.id));
-  const ui: UI = { openBooking: (prefill) => setBooking({ prefill }), openAssistant: () => setAssistant(true), userId: user.id };
+  const ui = useMemo<UI>(
+    () => ({
+      openBooking: (prefill) => setBooking({ prefill }),
+      openAssistant: (question) => setAssistant({ question }),
+      openCommand: () => setCommand(true),
+      userId: user.id,
+    }),
+    [user.id],
+  );
+  const isCurrent = (key: string) =>
+    section === key || (key === 'settings' && ['notifications', 'integrations', 'billing'].includes(section)) || (key === 'calendar' && section === 'appointments');
+  const href = (key: string) => (key === 'overview' ? '/dashboard' : `/dashboard/${key}`);
+  const link = (key: string) => {
+    const Icon = sections.find(([k]) => k === key)![1];
+    return (
+      <Link key={key} prefetch aria-current={isCurrent(key) ? 'page' : undefined} className="nav-link" href={href(key)} onClick={() => setOpen(false)}>
+        <Icon size={18} strokeWidth={1.7} />
+        {sectionLabel(key, locale)}
+        <NavigationFeedback />
+      </Link>
+    );
+  };
   return (
     <UIContext.Provider value={ui}>
-      <div className="dashboard-shell">
-        {open && <button className="sidebar-scrim" aria-label={t.close} onClick={() => setOpen(false)} />}
-        <aside className={`sidebar ${open ? 'open' : ''}`}>
-          <Brand />
-          <div className="workspace-switch">
-            <span className="avatar">{workspace.business.name.slice(0, 1)}</span>
-            <select
-              aria-label={t.businessName}
-              value={workspace.business.id}
-              onChange={(e) => {
-                document.cookie = `slotdove-business=${e.target.value};path=/;SameSite=Lax`;
-                router.refresh();
-              }}
-            >
-              {businesses.map((b) => (
-                <option value={b.id} key={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-            <ChevronsUpDown size={12} />
-          </div>
-          {canManage && (
-            <button className="btn btn-primary sidebar-cta" onClick={() => setBooking({})} data-tour="new-booking-side">
-              <Plus size={16} /> {de ? 'Neuer Termin' : 'New appointment'}
+      <a className="skip-link" href="#inhalt">
+        {de ? 'Zum Inhalt' : 'Skip to content'}
+      </a>
+      <div className="app">
+        {open && <button className="app-scrim" aria-label={t.close} onClick={() => setOpen(false)} />}
+        <aside className={`app-side ${open ? 'open' : ''}`}>
+          <div className="app-side-head">
+            <Brand href="/dashboard" />
+            <button className="btn btn-ghost btn-icon app-side-close" onClick={() => setOpen(false)} aria-label={t.close}>
+              <X size={18} />
             </button>
+          </div>
+          {businesses.length > 1 ? (
+            <div className="app-business">
+              <select
+                aria-label={t.businessName}
+                value={workspace.business.id}
+                onChange={(e) => {
+                  document.cookie = `slotdove-business=${e.target.value};path=/;SameSite=Lax`;
+                  router.refresh();
+                }}
+              >
+                {businesses.map((b) => (
+                  <option value={b.id} key={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronsUpDown size={14} />
+            </div>
+          ) : (
+            <div className="app-business single">{workspace.business.name}</div>
           )}
-          <nav className="side-nav">
+          <nav className="side-nav" aria-label={de ? 'Bereiche' : 'Sections'}>
             {groups.map((g) => {
               const keys = g.keys.filter((k) => canManage || staffSections.includes(k));
               if (!keys.length) return null;
               return (
-                <div key={g.title[0]} className="nav-group">
-                  <div className="nav-label">{g.title[de ? 0 : 1]}</div>
-                  {keys.map((key) => {
-                    const Icon = sections.find(([k]) => k === key)![1];
-                    const current = section === key || (key === 'settings' && ['notifications', 'integrations', 'billing'].includes(section)) || (key === 'calendar' && section === 'appointments');
-                    return (
-                      <Link
-                        key={key}
-                        prefetch
-                        aria-current={current ? 'page' : undefined}
-                        className={`nav-link ${current ? 'active' : ''}`}
-                        href={key === 'overview' ? '/dashboard' : `/dashboard/${key}`}
-                        onClick={() => setOpen(false)}
-                      >
-                        <Icon size={17} strokeWidth={1.7} />
-                        {sectionLabel(key, locale)}
-                        <NavigationFeedback />
-                      </Link>
-                    );
-                  })}
+                <div key={g.keys[0]} className="nav-group">
+                  {g.title && <div className="nav-label">{g.title[de ? 0 : 1]}</div>}
+                  {keys.map(link)}
                 </div>
               );
             })}
-          </nav>
-          <div className="sidebar-bottom">
             {isAdmin && (
-              <Link className="nav-link admin-link" href="/admin">
-                <ShieldCheck size={16} />
-                {de ? 'Admin-Konsole' : 'Admin console'}
-              </Link>
-            )}
-            <button className="help-box" onClick={() => tutorial.start(section)}>
-              <LifeBuoy size={16} />
-              <span>
-                <strong>{de ? 'Hilfe zu dieser Seite' : 'Help for this page'}</strong>
-                <small>{de ? 'Kurzes Tutorial starten' : 'Start a short tutorial'}</small>
-              </span>
-            </button>
-            <div className="user-chip">
-              <span className="avatar">{user.email.slice(0, 2).toUpperCase()}</span>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div className="ellipsis">{user.email.split('@')[0]}</div>
-                <small>{workspace.support ? 'Support' : t[workspace.role === 'owner' ? 'owner' : workspace.role === 'admin' ? 'adminRole' : 'staffRole']}</small>
+              <div className="nav-group">
+                <Link className="nav-link" href="/admin">
+                  <ShieldCheck size={18} strokeWidth={1.7} />
+                  {de ? 'Admin-Konsole' : 'Admin console'}
+                </Link>
               </div>
-              <button onClick={logout} className="btn btn-ghost btn-icon" aria-label={t.logout}>
-                <LogOut size={15} />
-              </button>
+            )}
+          </nav>
+          <div className="app-user">
+            <div className="grow">
+              <div className="ellipsis">{user.email.split('@')[0]}</div>
+              <small>{workspace.support ? 'Support' : t[workspace.role === 'owner' ? 'owner' : workspace.role === 'admin' ? 'adminRole' : 'staffRole']}</small>
             </div>
+            <Preferences />
+            <button onClick={logout} className="btn btn-ghost btn-icon btn-sm" aria-label={t.logout} title={t.logout}>
+              <LogOut size={16} />
+            </button>
           </div>
         </aside>
-        <main className="app-main">
-          <header className="topbar">
-            <div className="row">
-              <button onClick={() => setOpen(true)} className="btn btn-ghost btn-icon mobile-menu" aria-label="Menu">
-                <Menu size={18} />
-              </button>
-              <div className="breadcrumbs">
-                <span>{workspace.business.name}</span>
-                <ChevronRight size={12} />
-                <strong>{title}</strong>
-              </div>
-            </div>
-            <div className="topbar-actions" data-tour="help">
+        <main className="app-main" id="inhalt">
+          <header className="app-top">
+            <button onClick={() => setOpen(true)} className="btn btn-ghost btn-icon app-menu" aria-label={de ? 'Menü' : 'Menu'}>
+              <Menu size={20} />
+            </button>
+            <button className="app-search" onClick={() => setCommand(true)}>
+              <Search size={16} />
+              <span>{canManage ? (de ? 'Suchen oder Termin eintippen' : 'Search or type an appointment') : de ? 'Suchen' : 'Search'}</span>
+              <kbd>{mac ? '⌘ K' : 'Strg K'}</kbd>
+            </button>
+            <div className="app-top-actions">
               {workspace.business.is_demo && <span className="badge badge-amber">{t.demo}</span>}
               {workspace.features.some((f) => ['insights_pro', 'new_calendar'].includes(f)) && (
-                <span className="badge badge-purple" title={de ? 'Du testest Beta-Funktionen' : 'You are testing beta features'}>
-                  <FlaskConical size={12} /> Beta
+                <span className="badge hide-sm" title={de ? 'Du testest Beta-Funktionen' : 'You are testing beta features'}>
+                  Beta
                 </span>
               )}
-              {workspace.features.includes('assistant') && (
-                <button className="btn btn-ghost btn-icon" onClick={() => setAssistant(true)} title={de ? 'Slotdove KI (Strg/⌘ + K)' : 'Slotdove AI (Ctrl/⌘ + K)'} aria-label={de ? 'Slotdove KI öffnen' : 'Open Slotdove AI'}>
-                  <Sparkles size={15} />
-                </button>
-              )}
-              <button className="btn btn-ghost btn-sm" onClick={() => tutorial.start(section)} aria-label={de ? 'Tutorial für diese Seite' : 'Tutorial for this page'}>
-                <CircleHelp size={17} />
+              <button className="btn btn-ghost" onClick={() => tutorial.start(section)} data-tour="help" aria-label={de ? 'Anleitung für diese Seite' : 'Guide for this page'}>
+                <CircleHelp size={18} />
                 <span className="hide-sm">{de ? 'Anleitung' : 'Guide'}</span>
               </button>
-              <Preferences />
+              {canManage && (
+                <button className="btn btn-primary app-new" onClick={() => setBooking({})} data-tour="new-booking-side" title={de ? 'Taste N' : 'Press N'}>
+                  <Plus size={17} />
+                  {de ? 'Neuer Termin' : 'New appointment'}
+                </button>
+              )}
             </div>
           </header>
           {workspace.support && (
-            <div className="support-banner">
-              <ShieldCheck size={16} />
-              {de ? `Supportmodus: Du bearbeitest „${workspace.business.name}“ als Plattform-Admin. Alle Änderungen werden protokolliert.` : `Support mode: you are editing “${workspace.business.name}” as platform admin. All changes are logged.`}
+            <div className="app-band">
+              <ShieldCheck size={17} />
+              <span className="grow">
+                {de ? `Supportmodus: Du bearbeitest „${workspace.business.name}“ als Plattform-Admin. Alle Änderungen werden protokolliert.` : `Support mode: you are editing “${workspace.business.name}” as platform admin. All changes are logged.`}
+              </span>
               <Link href="/admin" className="btn btn-sm btn-outline">
                 {de ? 'Zurück zur Konsole' : 'Back to console'}
               </Link>
             </div>
           )}
           {announcements.map((a) => (
-            <div className={`announcement ${a.level}`} key={a.id}>
-              <Megaphone size={16} />
-              <div>
-                <strong>{a.title}</strong>
-                {a.body && <span> {a.body}</span>}
-              </div>
+            <div className={`app-band ${a.level}`} key={a.id}>
+              <Megaphone size={17} />
+              <span className="grow">
+                <strong>{a.title}</strong> {a.body}
+              </span>
               <button
-                className="btn btn-ghost btn-icon"
+                className="btn btn-ghost btn-icon btn-sm"
                 aria-label={t.close}
                 onClick={() => {
                   const next = [...dismissed, a.id];
@@ -312,22 +319,42 @@ function ShellInner({
                   }
                 }}
               >
-                <X size={14} />
+                <X size={15} />
               </button>
             </div>
           ))}
-          <div className="app-content page-fade" key={section}>
+          <div className="app-content fade-in" key={section}>
             {children}
           </div>
         </main>
-        {canManage && (
-          <button className="fab" onClick={() => setBooking({})} aria-label={de ? 'Neuer Termin' : 'New appointment'}>
-            <Plus size={22} />
+        <nav className="app-tabs" aria-label={de ? 'Schnellzugriff' : 'Quick access'}>
+          {(['overview', 'calendar'] as const).map((k) => (
+            <TabLink key={k} k={k} current={isCurrent(k)} href={href(k)} label={sectionLabel(k, locale)} />
+          ))}
+          {canManage && (
+            <button className="app-tab-new" onClick={() => setBooking({})} aria-label={de ? 'Neuer Termin' : 'New appointment'}>
+              <Plus size={22} />
+            </button>
+          )}
+          <TabLink k={canManage ? 'customers' : 'chat'} current={isCurrent(canManage ? 'customers' : 'chat')} href={href(canManage ? 'customers' : 'chat')} label={sectionLabel(canManage ? 'customers' : 'chat', locale)} />
+          <button onClick={() => setOpen(true)}>
+            <Menu size={20} strokeWidth={1.7} />
+            {de ? 'Mehr' : 'More'}
           </button>
-        )}
+        </nav>
       </div>
       {booking && <BookingDialog open onClose={() => setBooking(null)} prefill={booking.prefill} />}
-      <AssistantPanel open={assistant} onClose={() => setAssistant(false)} />
+      <CommandPalette open={command} onClose={() => setCommand(false)} />
+      {assistant && <AssistantPanel open question={assistant.question} onClose={() => setAssistant(null)} />}
     </UIContext.Provider>
+  );
+}
+function TabLink({ k, current, href, label }: { k: string; current: boolean; href: string; label: string }) {
+  const Icon = sections.find(([key]) => key === k)![1];
+  return (
+    <Link href={href} aria-current={current ? 'page' : undefined}>
+      <Icon size={20} strokeWidth={1.7} />
+      {label}
+    </Link>
   );
 }

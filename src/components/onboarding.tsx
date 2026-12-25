@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { Brand } from './brand';
 import { Button } from './ui/button';
 import { useI18n } from './providers';
@@ -69,10 +69,10 @@ export function Onboarding({ email }: { email: string }) {
       </div>
       <div className="wizard-steps" aria-label={de ? 'Fortschritt' : 'Progress'}>
         {steps.map((s, i) => (
-          <div key={s} className={`wizard-step ${i < step ? 'done' : i === step ? 'on' : ''}`}>
-            <span>{i < step ? <Check size={12} /> : i + 1}</span>
+          <button key={s} type="button" disabled={i >= step} onClick={() => setStep(i)} aria-current={i === step ? 'step' : undefined} className={`wizard-step ${i < step ? 'done' : i === step ? 'on' : ''}`}>
+            {i < step && <Check size={14} strokeWidth={2.5} />}
             {s}
-          </div>
+          </button>
         ))}
       </div>
       <div className="wizard-card" key={step}>
@@ -90,8 +90,7 @@ export function Onboarding({ email }: { email: string }) {
                     setTimeout(() => setStep(1), 180);
                   }}
                 >
-                  <span className="industry-emoji">{i.emoji}</span>
-                  <span>{de ? i.de : i.en}</span>
+                  {de ? i.de : i.en}
                 </button>
               ))}
             </div>
@@ -119,10 +118,10 @@ export function Onboarding({ email }: { email: string }) {
                 <label>{de ? 'Sprache für Kunden' : 'Language for customers'}</label>
                 <div className="row">
                   <button className={`chip ${language === 'de' ? 'on' : ''}`} onClick={() => setLanguage('de')}>
-                    🇩🇪 Deutsch
+                    Deutsch
                   </button>
                   <button className={`chip ${language === 'en' ? 'on' : ''}`} onClick={() => setLanguage('en')}>
-                    🇬🇧 English
+                    English
                   </button>
                 </div>
               </div>
@@ -132,7 +131,7 @@ export function Onboarding({ email }: { email: string }) {
         {step === 2 && (
           <>
             <h1>{de ? 'Wann hast du geöffnet?' : 'When are you open?'}</h1>
-            <p className="lead">{de ? 'Ein Startpunkt – Pausen, Feiertage und Urlaub stellst du danach mit wenigen Klicks ein.' : 'A starting point – breaks, holidays and vacation come next with a few clicks.'}</p>
+            <p className="lead">{de ? 'Das ist nur der Anfang. Pausen, Feiertage und Urlaub trägst du danach ein.' : 'This is only a start. Breaks, holidays and vacation come next.'}</p>
             <div className="choice-grid two">
               {(Object.keys(hourPresets) as HourPreset[]).map((k) => (
                 <button key={k} className={`choice ${hours === k ? 'on' : ''}`} onClick={() => setHours(k)}>
@@ -150,9 +149,9 @@ export function Onboarding({ email }: { email: string }) {
                 <input type="checkbox" checked={template} onChange={(e) => setTemplate(e.target.checked)} />
                 <span>
                   <strong>
-                    <Sparkles size={14} /> {de ? 'Passende Leistungen vorschlagen' : 'Suggest matching services'}
+                    {de ? 'Passende Leistungen vorschlagen' : 'Suggest matching services'}
                   </strong>
-                  <small>{chosen.services.map((s) => (de ? s.de : s.en)).join(' · ')}</small>
+                  <small>{chosen.services.map((s) => (de ? s.de : s.en)).join(', ')}</small>
                 </span>
               </label>
             )}
@@ -166,19 +165,19 @@ export function Onboarding({ email }: { email: string }) {
         <div className="wizard-actions">
           {step > 0 ? (
             <Button variant="ghost" onClick={() => setStep(step - 1)}>
-              <ArrowLeft size={15} /> {de ? 'Zurück' : 'Back'}
+              {de ? 'Zurück' : 'Back'}
             </Button>
           ) : (
             <span />
           )}
           {step < 2 ? (
             <Button onClick={() => setStep(step + 1)} disabled={(step === 0 && !industry) || (step === 1 && name.trim().length < 2)}>
-              {de ? 'Weiter' : 'Next'} <ArrowRight size={15} />
+              {de ? 'Weiter' : 'Next'}
             </Button>
           ) : (
             <Button onClick={finish} disabled={busy} size="lg">
-              {busy ? <span className="spinner" /> : <Check size={16} />}
-              {de ? 'Fertig – los geht’s!' : 'Done – let’s go!'}
+              {busy && <span className="spinner" />}
+              {de ? 'Betrieb anlegen' : 'Create business'}
             </Button>
           )}
         </div>

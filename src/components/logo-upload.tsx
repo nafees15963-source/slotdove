@@ -32,7 +32,7 @@ export function LogoUpload() {
             {locale === 'de' ? 'Dein Unternehmenslogo' : 'Your business logo'}
           </label>
           <small>
-            PNG, JPEG, WebP · max. 2 MB ·{' '}
+            PNG, JPEG oder WebP, höchstens 2 MB,{' '}
             {locale === 'de' ? 'öffentlich sichtbar' : 'publicly visible'}
           </small>
         </div>

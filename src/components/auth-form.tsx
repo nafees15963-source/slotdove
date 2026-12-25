@@ -1,8 +1,8 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, ShieldCheck, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { Brand } from './brand';
 import { Preferences } from './preferences';
 import { useI18n } from './providers';
@@ -11,14 +11,18 @@ import { api, friendlyError } from '@/lib/api-client';
 export function AuthForm({
   mode,
   admin = false,
+  askCurrent = false,
 }: {
   mode: 'login' | 'signup' | 'reset' | 'update';
   admin?: boolean;
+  /** The session is older than a few minutes, so the current password is required. */
+  askCurrent?: boolean;
 }) {
   const { t, locale } = useI18n(),
     router = useRouter();
   const [busy, setBusy] = useState(false),
     [showPassword, setShowPassword] = useState(false),
+    [needCurrent, setNeedCurrent] = useState(false),
     [error, setError] = useState(''),
     [success, setSuccess] = useState('');
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -32,6 +36,7 @@ export function AuthForm({
         portal: admin ? 'admin' : 'business',
         email: f.get('email') || undefined,
         password: f.get('password') || undefined,
+        current_password: f.get('current_password') || undefined,
         name: f.get('name') || undefined,
         legal: mode === 'signup' ? f.get('legal') === 'on' : undefined,
         invite: mode === 'signup' ? new URLSearchParams(location.hash.slice(1)).get('invite') || undefined : undefined,
@@ -46,6 +51,7 @@ export function AuthForm({
         setSuccess(mode === 'signup' ? t.checkEmail : mode === 'reset' ? t.resetSent : t.saved);
     } catch (err) {
       const code = err instanceof Error ? err.message : '';
+      if (code === 'CURRENT_PASSWORD_REQUIRED') setNeedCurrent(true);
       setError(
         code === 'INVALID_CREDENTIALS'
           ? locale === 'de'
@@ -59,46 +65,12 @@ export function AuthForm({
   }
   return (
     <div className="auth-layout">
-      <aside className="auth-story">
-        <Brand />
-        <div>
-          <h1>
-            {locale === 'de' ? (
-              <>
-                Mehr Zeit.
-                <br />
-                Mehr <em>Möglichkeiten.</em>
-              </>
-            ) : (
-              <>
-                A little time.
-                <br />A world of <em>possibilities.</em>
-              </>
-            )}
-          </h1>
-          <p>
-            {admin
-              ? locale === 'de'
-                ? 'Slotdove Plattformverwaltung. Unternehmen, Zugänge und Betrieb an einem Ort.'
-                : 'Slotdove platform administration. Businesses, access and operations in one place.'
-              : t.authSub}
-          </p>
-        </div>
-        <div className="row muted" style={{ fontSize: 11 }}>
-          <ShieldCheck size={15} />
-          {locale === 'de'
-            ? 'Ein durchdachtes Zuhause für dein Unternehmen.'
-            : 'A thoughtful home for your business.'}
-        </div>
-      </aside>
       <main className="auth-form-side">
         <div className="auth-top">
+          <Brand />
           <Preferences />
         </div>
         <div className="auth-form">
-          <div style={{ marginBottom: 35 }}>
-            <Brand compact />
-          </div>
           <h1>
             {admin
               ? locale === 'de'
@@ -133,7 +105,7 @@ export function AuthForm({
               </Button>
             </div>
           ) : (
-            <form onSubmit={submit}>
+            <form className="stack" onSubmit={submit}>
               {mode === 'signup' && (
                 <div className="field">
                   <label htmlFor="name">{t.accountName}</label>
@@ -153,6 +125,12 @@ export function AuthForm({
                   <input id="email" name="email" type="email" required autoComplete="email" />
                 </div>
               )}
+              {mode === 'update' && (askCurrent || needCurrent) && (
+                <div className="field">
+                  <label htmlFor="current_password">{locale === 'de' ? 'Aktuelles Passwort' : 'Current password'}</label>
+                  <input id="current_password" name="current_password" type="password" required maxLength={128} autoComplete="current-password" />
+                </div>
+              )}
               {mode !== 'reset' && (
                 <div className="field">
                   <div className="spread">
@@ -160,7 +138,7 @@ export function AuthForm({
                       {mode === 'update' ? t.newPassword : t.password}
                     </label>
                     {mode === 'login' && (
-                      <Link href="/forgot-password" className="purple" style={{ fontSize: 11 }}>
+                      <Link href="/forgot-password" className="link">
                         {t.forgot}
                       </Link>
                     )}
@@ -201,7 +179,7 @@ export function AuthForm({
                 </div>
               )}
               {mode === 'signup' && (
-                <label className="check-label" style={{ marginTop: 14, fontSize: 12, lineHeight: 1.5 }}>
+                <label className="check-label">
                   <input type="checkbox" name="legal" required />
                   <span>
                     {locale === 'de' ? (
@@ -221,11 +199,11 @@ export function AuthForm({
               {mode === 'update' && <FirstLoginNotice locale={locale} />}
               {mode === 'signup' && <InviteNotice locale={locale} />}
               {error && (
-                <p className="notice notice-error" role="alert" style={{ margin: '18px 0' }}>
+                <p className="notice notice-error" role="alert">
                   {error}
                 </p>
               )}
-              <Button type="submit" disabled={busy} style={{ marginTop: 15 }}>
+              <Button type="submit" size="lg" disabled={busy}>
                 {busy ? (
                   <span className="spinner" />
                 ) : mode === 'login' ? (
@@ -237,7 +215,6 @@ export function AuthForm({
                 ) : (
                   t.changePassword
                 )}
-                <ArrowRight size={15} />
               </Button>
             </form>
           )}
@@ -249,32 +226,65 @@ export function AuthForm({
               </Link>
             </div>
           )}
-          <div className="auth-foot" style={{ marginTop: 40, fontSize: 10 }}>
-            <Link href="/datenschutz">{t.privacy}</Link> · <Link href="/agb">{t.terms}</Link>
+          <div className="auth-foot">
+            <Link href="/datenschutz">{t.privacy}</Link> <Link href="/agb">{t.terms}</Link>
           </div>
         </div>
       </main>
+      <aside className="auth-story">
+        <div>
+          <h2>{admin ? (locale === 'de' ? 'Plattformverwaltung' : 'Platform administration') : locale === 'de' ? 'Ohne Suchen loslegen' : 'Start without searching'}</h2>
+          {admin ? (
+            <p>{locale === 'de' ? 'Betriebe, Zugänge und Betrieb der Plattform. Jede Änderung wird protokolliert.' : 'Businesses, access and platform operations. Every change is logged.'}</p>
+          ) : (
+            <dl>
+              {(locale === 'de'
+                ? [
+                    ['Strg K', 'Kunden suchen, Seiten öffnen oder einen Termin eintippen'],
+                    ['N', 'Neuer Termin, von jeder Seite aus'],
+                    ['Ziehen', 'Termin im Kalender auf eine andere Zeit oder Person schieben'],
+                  ]
+                : [
+                    ['Ctrl K', 'Find customers, open pages or type an appointment'],
+                    ['N', 'New appointment from any page'],
+                    ['Drag', 'Move an appointment to another time or person'],
+                  ]
+              ).map(([k, v]) => (
+                <div key={k}>
+                  <dt>
+                    <kbd>{k}</kbd>
+                  </dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+      </aside>
     </div>
   );
 }
 
 function FirstLoginNotice({ locale }: { locale: string }) {
-  const [first] = useState(() => typeof window !== 'undefined' && !!new URLSearchParams(window.location.search).get('first'));
+  const [first, setFirst] = useState(false);
+  useEffect(() => setFirst(new URLSearchParams(window.location.search).has('first')), []);
   if (!first) return null;
   return (
-    <p className="notice" style={{ margin: '14px 0' }}>
+    <p className="notice">
       {locale === 'de'
-        ? 'Willkommen! Dein Zugang wurde von deinem Betrieb angelegt. Bitte vergib aus Sicherheitsgründen jetzt ein eigenes Passwort.'
-        : 'Welcome! Your account was created by your business. Please choose your own password now.'}
+        ? 'Dein Zugang wurde von deinem Betrieb angelegt. Bitte vergib aus Sicherheitsgründen jetzt ein eigenes Passwort.'
+        : 'Your account was created by your business. Please choose your own password now.'}
     </p>
   );
 }
 
 function InviteNotice({ locale }: { locale: string }) {
-  const [invited] = useState(() => typeof window === 'undefined' || new URLSearchParams(window.location.hash.slice(1)).has('invite'));
+  // The link's secret sits in the hash, which the server never sees. Start hidden so both renders match.
+  const [invited, setInvited] = useState(true);
+  useEffect(() => setInvited(new URLSearchParams(window.location.hash.slice(1)).has('invite')), []);
   if (invited) return null;
   return (
-    <p className="notice" style={{ margin: '14px 0', fontSize: 12.5 }}>
+    <p className="notice">
       {locale === 'de' ? (
         <>
           In der Startphase ist die Registrierung nur mit einem persönlichen Link oder einer Team-Einladung möglich. Noch nichts davon? <Link href="/#warteliste">Hier kostenlos voranmelden</Link>.

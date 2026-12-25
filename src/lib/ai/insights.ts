@@ -28,8 +28,8 @@ export function computeInsights(w: Workspace): Insight[] {
     const rate = Math.round((noShows / finished.length) * 100);
     out.push(
       rate >= 10
-        ? { id: 'noshow', tone: 'warn', value: rate, href: '/dashboard/notifications', de: `No-Show-Quote ${rate} %. Erinnerungen 24 h und 2 h vorher senken das spürbar.`, en: `No-show rate ${rate}%. Reminders 24 h and 2 h before reduce this noticeably.` }
-        : { id: 'noshow', tone: 'good', value: rate, de: `Sehr zuverlässige Kundschaft: nur ${rate} % No-Shows.`, en: `Reliable customers: only ${rate}% no-shows.` },
+        ? { id: 'noshow', tone: 'warn', value: rate, href: '/dashboard/notifications', de: `${rate} von 100 Terminen platzen ohne Absage. Schalte die Erinnerung 24 Stunden vorher ein.`, en: `${rate} in 100 appointments are no-shows. Turn on the reminder 24 hours before.` }
+        : { id: 'noshow', tone: 'good', value: rate, de: `Deine Kunden sind zuverlässig: Nur ${rate} % sind nicht erschienen.`, en: `Reliable customers: only ${rate}% no-shows.` },
     );
   }
   // Busiest and quietest weekday.
@@ -42,7 +42,7 @@ export function computeInsights(w: Workspace): Insight[] {
     const max = days.reduce((a, b) => (counts[b] > counts[a] ? b : a), days[0]);
     const min = days.reduce((a, b) => (counts[b] < counts[a] ? b : a), days[0]);
     if (counts[max] > counts[min])
-      out.push({ id: 'weekday', tone: 'info', href: '/dashboard/analytics', de: `${names.de[max]} ist dein stärkster Tag, ${names.de[min]} der ruhigste – ideal für Aktionen oder kürzere Öffnungszeiten.`, en: `${names.en[max]} is your busiest day, ${names.en[min]} the quietest – good for promotions or shorter hours.` });
+      out.push({ id: 'weekday', tone: 'info', href: '/dashboard/analytics', de: `${names.de[max]} ist dein vollster Tag, ${names.de[min]} dein ruhigster.`, en: `${names.en[max]} is your busiest day, ${names.en[min]} the quietest.` });
   }
   // Revenue this month and simple forecast.
   const month = today.slice(0, 7);
@@ -51,7 +51,7 @@ export function computeInsights(w: Workspace): Insight[] {
   if (revenue > 0) {
     const fmt = (c: number, l: string) => new Intl.NumberFormat(l, { style: 'currency', currency: w.business.currency, maximumFractionDigits: 0 }).format(c / 100);
     const sofar = monthBookings.filter((b) => b.starts_at < now.toISOString()).reduce((s, b) => s + b.price_cents, 0);
-    out.push({ id: 'revenue', tone: 'good', value: revenue, href: '/dashboard/analytics', de: `Gebuchter Umsatz diesen Monat: ${fmt(revenue, 'de')} (davon ${fmt(sofar, 'de')} bereits erledigt).`, en: `Booked revenue this month: ${fmt(revenue, 'en')} (${fmt(sofar, 'en')} already done).` });
+    out.push({ id: 'revenue', tone: 'good', value: revenue, href: '/dashboard/analytics', de: `Gebuchter Umsatz diesen Monat: ${fmt(revenue, 'de')} (${fmt(sofar, 'de')} davon schon erledigt).`, en: `Booked revenue this month: ${fmt(revenue, 'en')} (${fmt(sofar, 'en')} already done).` });
   }
   // Utilisation of the next 7 days.
   const weekAhead = new Date(now.getTime() + 7 * 86400000).toISOString();
@@ -70,7 +70,7 @@ export function computeInsights(w: Workspace): Insight[] {
   const repeat = new Map<string, number>();
   for (const b of active) repeat.set(b.customer_id, (repeat.get(b.customer_id) || 0) + 1);
   const loyal = [...repeat.values()].filter((v) => v >= 3).length;
-  if (loyal) out.push({ id: 'loyal', tone: 'good', value: loyal, href: '/dashboard/customers', de: `${loyal} Stammkunden mit 3+ Terminen im geladenen Zeitraum.`, en: `${loyal} regulars with 3+ appointments in the loaded period.` });
+  if (loyal) out.push({ id: 'loyal', tone: 'good', value: loyal, href: '/dashboard/customers', de: loyal === 1 ? 'Ein Kunde war dreimal oder öfter da.' : `${loyal} Kunden waren dreimal oder öfter da.`, en: loyal === 1 ? 'One customer came three times or more.' : `${loyal} customers came three times or more.` });
   return out;
 }
 /** Simple risk score 0..1 that a customer does not show up, from their history. */

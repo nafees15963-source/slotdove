@@ -14,18 +14,18 @@ export type AssistantAnswer = {
   booking?: ReturnType<typeof parseBookingText>;
   tutorial?: string;
 };
-type Doc = { title: string; body: string; href?: string; tutorial?: string };
+type Doc = { title: string; keys?: string; body: string; href?: string; tutorial?: string };
 let cached: { locale: string; index: SearchIndex<Doc> } | null = null;
 function index(locale: 'de' | 'en') {
   if (cached?.locale === locale) return cached.index;
   const i = locale === 'de' ? 0 : 1;
   const docs: Doc[] = [
-    ...faq.map((f) => ({ title: f.q[i], body: f.a[i], href: f.href })),
+    ...faq.map((f) => ({ title: f.title[i], keys: f.q[i], body: f.a[i], href: f.href })),
     ...Object.values(tutorials).flatMap((tut) =>
       tut.steps.map((s) => ({ title: `${tut.title[i]}: ${s.title[i]}`, body: s.text[i], href: tut.id === 'admin' ? '/admin' : `/dashboard/${tut.id === 'overview' ? '' : tut.id}`, tutorial: tut.id })),
     ),
   ];
-  cached = { locale, index: new SearchIndex(docs, (d) => `${d.title} ${d.title} ${d.body}`) };
+  cached = { locale, index: new SearchIndex(docs, (d) => `${d.keys || d.title} ${d.title} ${d.body}`) };
   return cached.index;
 }
 const has = (q: string, ...words: string[]) => words.some((w) => new RegExp(`\\b${w}`).test(q));
@@ -46,10 +46,10 @@ export function answer(question: string, w: Workspace, locale: 'de' | 'en'): Ass
   if (/^(hallo|hi|hey|moin|servus|guten (morgen|tag|abend)|hello|good (morning|evening))\b/.test(q.trim()) || has(q, 'wie geht', 'how are you', 'wer bist du', 'who are you', 'bist du', 'danke', 'thank'))
     return {
       text: has(q, 'danke', 'thank')
-        ? de ? 'Gern geschehen! 😊' : 'You are welcome! 😊'
+        ? de ? 'Gern.' : 'You are welcome.'
         : de
-          ? 'Mir geht’s gut, danke! Ich bin die Slotdove KI und helfe dir mit Terminen, freien Zeiten, Zahlen und Fragen zur Bedienung. Was kann ich für dich tun?'
-          : 'I’m good, thanks! I’m Slotdove AI and help with appointments, free times, numbers and how-to questions. What can I do for you?',
+          ? 'Hallo. Ich bin der Assistent von Slotdove, ein KI-System. Frag mich nach Terminen, freien Zeiten, Zahlen oder der Bedienung.'
+          : 'Hello. I am Slotdove’s assistant, an AI system. Ask me about appointments, free times, numbers or how things work.',
     };
   // 1. Commands that create appointments.
   if (has(q, 'termin (fuer|eintragen|anlegen|buchen)', 'neuer termin', 'trag', 'buche', 'book ', 'new appointment', 'add appointment') || (parseBookingText(question, { today, services: w.services, staff: w.staff }).understood.length >= 3 && !q.includes('?') && !has(q, 'wann', 'was', 'wie', 'wer', 'when', 'what', 'how', 'who', 'frei', 'free'))) {
@@ -63,7 +63,7 @@ export function answer(question: string, w: Workspace, locale: 'de' | 'en'): Ass
     ].filter(Boolean);
     return {
       text: parts.length
-        ? de ? `Verstanden: ${parts.join(' · ')}. Prüfe kurz und speichere.` : `Got it: ${parts.join(' · ')}. Check and save.`
+        ? de ? `Verstanden: ${parts.join(', ')}. Prüfe kurz und speichere.` : `Got it: ${parts.join(', ')}. Check and save.`
         : de ? 'Ich öffne dir das Terminformular.' : 'Opening the appointment form.',
       booking: parsed,
     };
@@ -89,8 +89,8 @@ export function answer(question: string, w: Workspace, locale: 'de' | 'en'): Ass
     const list = on(d);
     return {
       text: list.length
-        ? (de ? `${day(d)}: ${list.length} Termine. ` : `${day(d)}: ${list.length} appointments. `) + list.slice(0, 8).map((b) => `${time(b.starts_at)} ${b.customer_name} (${b.service_name}${b.staff_id ? `, ${w.staff.find((s) => s.id === b.staff_id)?.name}` : ''})`).join(' · ')
-        : de ? `${day(d)} ist noch frei. 🎉` : `${day(d)} is still free. 🎉`,
+        ? (de ? `${day(d)}: ${list.length} Termine. ` : `${day(d)}: ${list.length} appointments. `) + list.slice(0, 8).map((b) => `${time(b.starts_at)} ${b.customer_name} (${b.service_name}${b.staff_id ? `, ${w.staff.find((s) => s.id === b.staff_id)?.name}` : ''})`).join(', ')
+        : de ? `${day(d)} ist noch frei.` : `${day(d)} is still free.`,
       links: [{ label: de ? 'Kalender öffnen' : 'Open calendar', href: '/dashboard/calendar' }],
     };
   }
@@ -114,7 +114,7 @@ export function answer(question: string, w: Workspace, locale: 'de' | 'en'): Ass
   }
   if (has(q, 'offen', 'unassign', 'zuordn', 'niemand', 'pending', 'bestaetig', 'anfrage')) {
     const open = live.filter((b) => !b.staff_id || b.status === 'pending');
-    return { text: open.length ? (de ? `${open.length} Termine brauchen deine Aufmerksamkeit: ` : `${open.length} need attention: `) + open.slice(0, 6).map((b) => `${b.customer_name} (${formatInTimeZone(b.starts_at, tz, 'dd.MM. HH:mm')})`).join(', ') : de ? 'Alles erledigt – nichts offen. ✅' : 'All done – nothing open. ✅', links: [{ label: de ? 'Termine' : 'Appointments', href: '/dashboard/appointments' }] };
+    return { text: open.length ? (de ? `${open.length} Termine brauchen deine Aufmerksamkeit: ` : `${open.length} need attention: `) + open.slice(0, 6).map((b) => `${b.customer_name} (${formatInTimeZone(b.starts_at, tz, 'dd.MM. HH:mm')})`).join(', ') : de ? 'Alles erledigt – nichts offen.' : 'All done – nothing open.', links: [{ label: de ? 'Termine' : 'Appointments', href: '/dashboard/appointments' }] };
   }
   if (has(q, 'tipp', 'tip', 'verbesser', 'improve', 'analyse', 'insight', 'empfehl', 'recommend', 'wie laeuft', 'how am i doing')) {
     const insights = computeInsights(w);

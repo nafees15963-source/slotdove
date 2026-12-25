@@ -83,10 +83,11 @@ export function ServiceArt({ service, size = 56 }: { service: { name: string; de
       style={{
         width: size,
         height: size,
-        background: `radial-gradient(120% 120% at 20% 10%, ${service.color}55, transparent 60%), linear-gradient(140deg, ${service.color}, ${service.color}cc)`,
+        background: `color-mix(in oklab, ${service.color} 20%, var(--surface))`,
+        color: `color-mix(in oklab, ${service.color} 72%, var(--ink))`,
       }}
     >
-      <Icon size={Math.round(size * 0.5)} strokeWidth={1.7} color="#fff" />
+      <Icon size={Math.round(size * 0.5)} strokeWidth={1.7} />
     </span>
   );
 }

@@ -1,6 +1,5 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { api, friendlyError } from '@/lib/api-client';
 import { industries } from '@/lib/industries';
 import { useI18n } from './providers';
@@ -55,26 +54,25 @@ export function WaitlistForm() {
   if (done)
     return (
       <div className="wl-done">
-        <CheckCircle2 size={40} />
-        <h3>{de ? 'Danke! Ihre Voranmeldung ist eingegangen.' : 'Thanks! Your pre-registration is in.'}</h3>
-        <p>{de ? 'Wir prüfen Ihre Anmeldung persönlich und schicken Ihnen nach der Bestätigung einen persönlichen Link zur Registrierung – in der Regel innerhalb von 1–2 Werktagen.' : 'We review it personally and send you a personal sign-up link after approval – usually within 1–2 business days.'}</p>
+        <h3>{de ? 'Deine Voranmeldung ist da' : 'Your pre-registration is in'}</h3>
+        <p>{de ? 'Wir prüfen sie persönlich und schicken dir danach deinen Link zur Registrierung, in der Regel innerhalb von 1 bis 2 Werktagen.' : 'We review it personally and send you a personal sign-up link after approval, usually within 1–2 business days.'}</p>
       </div>
     );
   const plans: [Plan, string][] = [
-    ['free', 'Starter · ca. 5 €'],
-    ['pro', 'Pro · ca. 15 €'],
-    ['business', 'Business · ca. 25 €'],
+    ['free', 'Starter, etwa 5 €'],
+    ['pro', 'Pro, etwa 15 €'],
+    ['business', 'Business, etwa 25 €'],
     ['unsure', de ? 'Noch unsicher' : 'Not sure yet'],
   ];
   return (
     <form className="wl-form" onSubmit={submit} noValidate={false}>
       <fieldset className="wl-choice">
-        <legend>{de ? 'Was möchten Sie?' : 'What would you like?'}</legend>
+        <legend>{de ? 'Was möchtest du?' : 'What would you like?'}</legend>
         {(
           [
-            ['demo', de ? 'Kostenlos nutzen (Voranmeldung)' : 'Use it for free (pre-register)'],
-            ['subscription', de ? 'Später evtl. Tarif' : 'Maybe a plan later'],
-            ['info', de ? 'Erst mal informiert bleiben' : 'Just keep me informed'],
+            ['demo', de ? 'Kostenlos nutzen' : 'Use it for free'],
+            ['subscription', de ? 'Später vielleicht einen Tarif' : 'Maybe a plan later'],
+            ['info', de ? 'Nur informiert bleiben' : 'Just keep me informed'],
           ] as const
         ).map(([v, label]) => (
           <button type="button" key={v} className={`chip ${interest === v ? 'on' : ''}`} onClick={() => setInterest(v)} aria-pressed={interest === v}>
@@ -84,15 +82,15 @@ export function WaitlistForm() {
       </fieldset>
       <div className="form-grid">
         <div className="field">
-          <label htmlFor="wl-company">{de ? 'Unternehmen' : 'Company'} *</label>
+          <label htmlFor="wl-company">{de ? 'Betrieb' : 'Business'}</label>
           <input id="wl-company" name="company" required minLength={2} maxLength={120} autoComplete="organization" />
         </div>
         <div className="field">
-          <label htmlFor="wl-name">{de ? 'Ihr Name' : 'Your name'} *</label>
+          <label htmlFor="wl-name">{de ? 'Dein Name' : 'Your name'}</label>
           <input id="wl-name" name="contact_name" required minLength={2} maxLength={100} autoComplete="name" />
         </div>
         <div className="field">
-          <label htmlFor="wl-email">{de ? 'E-Mail' : 'Email'} *</label>
+          <label htmlFor="wl-email">{de ? 'E-Mail' : 'Email'}</label>
           <input id="wl-email" name="email" type="email" required maxLength={254} autoComplete="email" />
         </div>
         <div className="field">
@@ -107,7 +105,7 @@ export function WaitlistForm() {
             </option>
             {industries.map((i) => (
               <option key={i.id} value={i.id}>
-                {i.emoji} {de ? i.de : i.en}
+                {de ? i.de : i.en}
               </option>
             ))}
           </select>
@@ -119,7 +117,7 @@ export function WaitlistForm() {
         <div className="field">
           <label htmlFor="wl-team">{de ? 'Teamgröße' : 'Team size'}</label>
           <select id="wl-team" name="team_size" defaultValue="">
-            <option value="">–</option>
+            <option value="">{de ? 'Keine Angabe' : 'Not specified'}</option>
             <option value="1">{de ? 'Nur ich' : 'Just me'}</option>
             <option value="2-5">2–5</option>
             <option value="6-15">6–15</option>
@@ -138,7 +136,7 @@ export function WaitlistForm() {
         </div>
         <div className="field full">
           <label htmlFor="wl-msg">{de ? 'Nachricht (optional)' : 'Message (optional)'}</label>
-          <textarea id="wl-msg" name="message" maxLength={1000} rows={3} placeholder={de ? 'Was ist Ihnen besonders wichtig?' : 'What matters most to you?'} />
+          <textarea id="wl-msg" name="message" maxLength={1000} rows={3} placeholder={de ? 'Was ist dir besonders wichtig?' : 'What matters most to you?'} />
         </div>
         {/* Honeypot: invisible for people, tempting for bots. */}
         <div className="wl-hp" aria-hidden="true">
@@ -151,7 +149,7 @@ export function WaitlistForm() {
             {de
               ? 'Ich bin einverstanden, dass Slotdove mich per E-Mail oder Telefon zur Testphase, zum Start und zu Angeboten kontaktiert. Ich kann das jederzeit widerrufen.'
               : 'I agree that Slotdove may contact me by email or phone about the test phase, the launch and offers. I can withdraw at any time.'}{' '}
-            <a href="/datenschutz" target="_blank" className="purple">
+            <a href="/datenschutz" target="_blank" className="link">
               {de ? 'Datenschutzhinweise' : 'Privacy notice'}
             </a>
           </span>
@@ -163,7 +161,7 @@ export function WaitlistForm() {
         </p>
       )}
       <button className="btn btn-primary btn-lg wl-submit" disabled={busy}>
-        {busy ? <span className="spinner" /> : <ArrowRight size={16} />}
+        {busy && <span className="spinner" />}
         {de ? 'Kostenlos voranmelden' : 'Pre-register for free'}
       </button>
     </form>

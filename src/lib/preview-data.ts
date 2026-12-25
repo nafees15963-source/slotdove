@@ -1,25 +1,22 @@
+import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import type { Workspace, Business } from './types';
-const iso = (d: number, h: number, m = 0) => {
-  const x = new Date();
-  x.setDate(x.getDate() + d);
-  x.setHours(h, m, 0, 0);
-  return x.toISOString();
-};
+const today = formatInTimeZone(new Date(), 'Europe/Berlin', 'yyyy-MM-dd');
+const iso = (d: number, h: number, m = 0) => new Date(fromZonedTime(`${today}T00:00:00`, 'Europe/Berlin').getTime() + d * 86400000 + (h * 60 + m) * 60000).toISOString();
 export const previewBusiness: Business = {
   id: '00000000-0000-4000-8000-000000000001',
   owner_id: '00000000-0000-4000-8000-000000000009',
   name: 'Salon Aurora',
   slug: 'salon-aurora',
-  description: 'Friseur & Beauty in Berlin',
+  description: 'Friseur in Berlin-Mitte. Schneiden, Färben, Bart.',
   industry: 'hair',
   timezone: 'Europe/Berlin',
   currency: 'EUR',
   locale: 'de',
   email: 'hallo@example.com',
-  phone: '',
-  address: 'Musterstraße 1, Berlin',
-  brand_color: '#0d7f79',
-  published: false,
+  phone: '030 000000',
+  address: 'Musterstraße 1, 10115 Berlin',
+  brand_color: '#2f7d6b',
+  published: true,
   status: 'active',
   is_demo: false,
   demo_expires_at: null,
@@ -34,58 +31,89 @@ export const previewBusiness: Business = {
   logo_path: null,
 };
 const b = previewBusiness.id;
-const s1 = '00000000-0000-4000-8000-000000000101',
-  s2 = '00000000-0000-4000-8000-000000000102',
-  st1 = '00000000-0000-4000-8000-000000000201',
-  st2 = '00000000-0000-4000-8000-000000000202';
-const booking = (i: number, d: number, h: number, sid: string, staff: string | null, name: string, status: Workspace['bookings'][0]['status'] = 'confirmed') => ({
-  id: `00000000-0000-4000-8000-0000000003${String(i).padStart(2, '0')}`,
-  booking_number: `SD-7K3F${i}Q`,
+const id = (group: number, n: number) => `00000000-0000-4000-8000-0000000${group}${String(n).padStart(4, '0')}`;
+const services: Workspace['services'] = (
+  [
+    ['Haarschnitt', 'Waschen, Schneiden, Föhnen', 45, 3500, '#2f7d6b'],
+    ['Färben', 'Ansatz oder komplett', 90, 6900, '#b4472f'],
+    ['Bart trimmen', '', 30, 1800, '#c08a1e'],
+    ['Strähnen', 'Mit Glossing', 120, 11900, '#5a6fb0'],
+    ['Waschen und Föhnen', '', 30, 2400, '#8c6a9e'],
+  ] as const
+).map(([name, description, duration_minutes, price_cents, color], n) => ({ id: id(1, n + 1), business_id: b, name, description, duration_minutes, price_cents, buffer_before: 0, buffer_after: 0, color, active: true }));
+const staff: Workspace['staff'] = ['Lena', 'Mehmet', 'Sofie'].map((name, n) => ({ id: id(2, n + 1), business_id: b, name, user_id: null, active: true }));
+const names = ['Anna Müller', 'Jonas Weber', 'Sara Klein', 'Tim Braun', 'Mia Lang', 'Paul Roth', 'Elif Kaya', 'Greta Hansen', 'Luis Ortega', 'Hannah Vogt', 'Emre Demir', 'Nora Fischer'];
+const customers: Workspace['customers'] = names.map((name, n) => ({
+  id: id(4, n + 1),
   business_id: b,
-  staff_id: staff,
-  service_id: sid,
-  customer_id: '00000000-0000-4000-8000-000000000401',
-  starts_at: iso(d, h),
-  ends_at: iso(d, h + 1),
-  status,
-  service_name: sid === s1 ? 'Haarschnitt' : 'Färben',
-  customer_name: name,
-  price_cents: sid === s1 ? 3500 : 6500,
+  name,
+  email: `${name.split(' ')[0].toLowerCase()}@example.com`,
+  phone: n % 3 ? `0151 000000${String(n).padStart(2, '0')}` : '',
   notes: '',
-  internal_notes: '',
-  created_at: iso(-2, 9),
-  is_sample: false,
-});
+  created_at: iso(-40 + n, 9),
+}));
+// day, hour, minute, service, staff (0 = nobody yet), customer, status
+const plan: [number, number, number, number, number, number, Workspace['bookings'][0]['status']][] = [
+  [0, 9, 0, 1, 1, 1, 'confirmed'],
+  [0, 9, 0, 3, 2, 2, 'confirmed'],
+  [0, 9, 30, 2, 3, 3, 'confirmed'],
+  [0, 10, 0, 1, 2, 9, 'confirmed'],
+  [0, 10, 15, 4, 1, 8, 'confirmed'],
+  [0, 11, 30, 3, 2, 11, 'confirmed'],
+  [0, 14, 0, 2, 1, 10, 'confirmed'],
+  [0, 14, 30, 1, 2, 4, 'pending'],
+  [0, 15, 0, 5, 3, 12, 'confirmed'],
+  [0, 16, 0, 1, 0, 7, 'confirmed'],
+  [1, 9, 0, 2, 1, 5, 'confirmed'],
+  [1, 11, 0, 1, 2, 6, 'pending'],
+  [1, 14, 0, 4, 3, 8, 'confirmed'],
+  [2, 10, 0, 1, 1, 12, 'confirmed'],
+  [2, 13, 0, 3, 2, 2, 'confirmed'],
+  [3, 9, 30, 1, 3, 3, 'confirmed'],
+  [3, 15, 0, 2, 1, 7, 'confirmed'],
+  [-1, 9, 0, 1, 1, 6, 'completed'],
+  [-1, 11, 0, 2, 3, 10, 'completed'],
+  [-1, 15, 0, 1, 2, 9, 'confirmed'],
+  [-2, 10, 0, 4, 1, 8, 'completed'],
+  [-2, 13, 30, 3, 2, 4, 'no_show'],
+  [-3, 12, 0, 1, 3, 5, 'completed'],
+];
 export const previewWorkspace: Workspace = {
   business: previewBusiness,
   role: 'owner',
-  services: [
-    { id: s1, business_id: b, name: 'Haarschnitt', description: 'Waschen, Schneiden, Föhnen', duration_minutes: 45, price_cents: 3500, buffer_before: 0, buffer_after: 10, color: '#0d7f79', active: true },
-    { id: s2, business_id: b, name: 'Färben', description: '', duration_minutes: 90, price_cents: 6500, buffer_before: 0, buffer_after: 15, color: '#f2994a', active: true },
-  ],
-  staff: [
-    { id: st1, business_id: b, name: 'Lena', user_id: null, active: true },
-    { id: st2, business_id: b, name: 'Mehmet', user_id: null, active: true },
-  ],
-  customers: [{ id: '00000000-0000-4000-8000-000000000401', business_id: b, name: 'Anna Müller', email: 'anna@example.com', phone: '', notes: '', created_at: iso(-10, 9) }],
-  bookings: [
-    booking(1, 0, 10, s1, st1, 'Anna Müller'),
-    booking(2, 0, 14, s2, st2, 'Jonas Weber'),
-    booking(3, 1, 9, s1, null, 'Sara Klein'),
-    booking(4, 2, 11, s2, st1, 'Tim Braun', 'pending'),
-    booking(5, -1, 15, s1, st2, 'Mia Lang', 'completed'),
-    booking(6, -3, 12, s1, st1, 'Paul Roth', 'no_show'),
-  ],
-  availability: [1, 2, 3, 4, 5].flatMap((weekday, i) => [
-    { id: `00000000-0000-4000-8000-0000000005${i}1`, business_id: b, staff_id: st1, weekday, starts: '09:00:00', ends: '13:00:00' },
-    { id: `00000000-0000-4000-8000-0000000005${i}2`, business_id: b, staff_id: st1, weekday, starts: '14:00:00', ends: '18:00:00' },
-  ]),
+  services,
+  staff,
+  customers,
+  bookings: plan.map(([d, h, m, s, who, c, status], n) => ({
+    id: id(3, n + 1),
+    booking_number: `SD-7K3F${String(n + 10)}`,
+    business_id: b,
+    staff_id: who ? id(2, who) : null,
+    service_id: id(1, s),
+    customer_id: id(4, c),
+    starts_at: iso(d, h, m),
+    ends_at: iso(d, h, m + services[s - 1].duration_minutes),
+    status,
+    service_name: services[s - 1].name,
+    customer_name: names[c - 1],
+    price_cents: services[s - 1].price_cents,
+    notes: '',
+    internal_notes: '',
+    created_at: iso(-4, 9),
+    is_sample: false,
+  })),
+  availability: [0, 1, 2, 3, 4, 5, 6].flatMap((weekday) =>
+    staff.flatMap((s, n) => [
+      { id: id(5, weekday * 10 + n), business_id: b, staff_id: s.id, weekday, starts: '09:00:00', ends: n === 1 ? '12:30:00' : '13:00:00' },
+      { id: id(6, weekday * 10 + n), business_id: b, staff_id: s.id, weekday, starts: n === 1 ? '13:30:00' : '14:00:00', ends: '18:00:00' },
+    ]),
+  ),
   blocks: [],
   notifications: [],
-  assignments: [{ service_id: s1, staff_id: st1 }, { service_id: s2, staff_id: st1 }, { service_id: s1, staff_id: st2 }],
+  assignments: [],
   plan: 'free',
-  features: ['assistant', 'chat', 'smart_slots', 'insights_pro'],
+  features: ['assistant', 'chat', 'smart_slots'],
   announcements: [],
   support: false,
-  stats: { total: 6, confirmed: 3, cancelled: 0, completed: 1, no_show: 1, customers: 1, popular: [{ name: 'Haarschnitt', count: 4 }] },
+  stats: { total: 84, confirmed: 31, cancelled: 4, completed: 47, no_show: 2, customers: names.length, popular: [{ name: 'Haarschnitt', count: 38 }, { name: 'Färben', count: 21 }, { name: 'Bart trimmen', count: 14 }] },
 };
